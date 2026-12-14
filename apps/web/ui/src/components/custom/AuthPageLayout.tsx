@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { cn } from "cn";
 
 import { QuiescentLogo } from "@/components/custom/QuiescentLogo";
@@ -8,13 +8,15 @@ import { usePublicTheme } from "@/components/public/use-public-theme";
 import { Progress } from "@/components/ui/progress";
 
 interface AuthPageLayoutProps {
+  mode: "login" | "signup";
   title: string;
   description: string;
   children: ReactNode;
 }
 
-export default function AuthPageLayout({ title, description, children }: AuthPageLayoutProps) {
+export default function AuthPageLayout({ mode, title, description, children }: AuthPageLayoutProps) {
   const { theme, toggleTheme } = usePublicTheme();
+  const location = useLocation();
   const dark = theme === "dark";
 
   return (
@@ -62,6 +64,25 @@ export default function AuthPageLayout({ title, description, children }: AuthPag
 
         <section className="signin-panel" aria-labelledby="auth-title">
           <div className="signin-card">
+            {/* Search and state carry the extension ID and post-login redirect across the switch */}
+            <nav className="signin-tabs" aria-label="Account">
+              <Link
+                aria-current={mode === "login" ? "page" : undefined}
+                className="signin-tab"
+                state={location.state}
+                to={{ pathname: "/login", search: location.search }}
+              >
+                Sign in
+              </Link>
+              <Link
+                aria-current={mode === "signup" ? "page" : undefined}
+                className="signin-tab"
+                state={location.state}
+                to={{ pathname: "/signup", search: location.search }}
+              >
+                Create account
+              </Link>
+            </nav>
             <h1 id="auth-title">{title}</h1>
             <p className="signin-lead">{description}</p>
             {children}

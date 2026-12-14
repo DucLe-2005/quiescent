@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextType } from "../src/auth/AuthContext";
 import SignupPage from "../src/pages/SignupPage";
 
-vi.mock("../src/auth/connectExtension", () => ({ connectExtension: vi.fn().mockResolvedValue(undefined) }));
-
 function renderSignup(path = "/signup") {
   const signUp = vi.fn().mockResolvedValue(undefined);
   const context: AuthContextType = {
@@ -71,5 +69,11 @@ describe("SignupPage", () => {
     renderSignup(`/signup?extensionId=${"a".repeat(32)}`);
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href"))
       .toBe(`/login?extensionId=${"a".repeat(32)}`);
+  });
+
+  it("marks Create account as the current page", () => {
+    renderSignup();
+    expect(screen.getByRole("link", { name: "Create account" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("aria-current")).toBeNull();
   });
 });

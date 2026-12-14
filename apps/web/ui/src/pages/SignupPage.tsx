@@ -33,21 +33,7 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthPageLayout title="Make room to read" description="Create an account to keep your reading in one place.">
-
-      <details className="signin-details">
-        <summary>How Quiescent uses your data</summary>
-        <div className="signin-collects">
-          <p>Quiescent collects:</p>
-          <ul>
-            <li>Your name, email and profile photo</li>
-            <li>The text, title and link of articles you save</li>
-            <li>Where you stopped reading</li>
-            <li>How you use Quiescent, to improve it</li>
-          </ul>
-          <p>The extension only reads a page when you click the Q. We never sell your data.</p>
-        </div>
-      </details>
+    <AuthPageLayout mode="signup" title="Make room to read" description="Create an account to keep your reading in one place.">
       <form className="signin-form" onSubmit={handleSubmit}>
         <label htmlFor="signup-email">Email address</label>
         <Input
@@ -93,7 +79,6 @@ export default function SignupPage() {
         </span>
       </div>
 
-      <p className="signin-hint" id="auth-consent-hint">Please open the Privacy Policy before accepting.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
 
         <Button className="signin-action signin-submit" disabled={!agreed || submitting} type="submit">
@@ -101,9 +86,9 @@ export default function SignupPage() {
         </Button>
       </form>
 
-      <p className="auth-switch">
-        Already have an account?{" "}
-        <Link to={{ pathname: "/login", search: location.search }} state={location.state}>Sign in</Link>
+      <p className="signin-hint" id="auth-consent-hint">
+        Quiescent keeps your email, the articles you save and where you stopped reading, plus how you use the app
+        so we can improve it.
       </p>
     </AuthPageLayout>
   );

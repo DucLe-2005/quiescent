@@ -66,7 +66,7 @@ afterEach(() => {
 describe("extension auth handoff", () => {
   it("preserves the extension ID between login and signup", async () => {
     renderAuth([loginPath]);
-    expect(await screen.findByRole("link", { name: "Create an account" }))
+    expect(await screen.findByRole("link", { name: "Create account" }))
       .toHaveAttribute("href", `/signup?extensionId=${extensionId}`);
   });
 

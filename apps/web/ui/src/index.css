@@ -597,6 +597,36 @@ body {
   width: min(100%, 27rem);
 }
 
+/* "Sign in / Create account" switch above the heading */
+.signin-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  padding: 0.25rem;
+  border-radius: 0.65rem;
+  background: var(--q-sidebar);
+}
+
+.signin-tab {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--q-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.signin-tab:hover {
+  color: var(--q-ink);
+}
+
+.signin-tab[aria-current="page"] {
+  background: var(--q-surface);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--q-ink) 12%, transparent);
+  color: var(--q-ink);
+}
+
 .signin-card h1 {
   margin: 0 0 0.35rem;
   color: var(--q-ink);
@@ -638,10 +668,12 @@ body {
   text-underline-offset: 0.15em;
 }
 
+/* Sits under the submit button; the top margin keeps the two from touching */
 .signin-hint {
-  margin: 0 0 0.75rem;
+  margin: 1.25rem 0 0;
   color: var(--q-text);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
 }
 
 .signin-action {
@@ -697,19 +729,6 @@ body {
   color: inherit;
   font-size: inherit;
   font-weight: inherit;
-}
-
-/* "New to Quiescent? Create an account" reuses .auth-switch; give it this page's palette */
-.signin-card .auth-switch {
-  color: var(--q-text);
-}
-
-.signin-card .auth-switch a {
-  color: var(--q-harbor);
-}
-
-.signin-card .auth-switch a:hover {
-  color: var(--q-ink);
 }
 
 /* Text fields only; the consent checkbox keeps its .signin-agree size */
@@ -800,12 +819,14 @@ body {
 }
 
 .signin-collects ul {
+  list-style-type: none;
   margin: 4px 0 0;
-  padding-left: 15px;
   color: var(--q-text);
-  list-style: disc;
 }
 
 .signin-collects li::marker {
   color: var(--q-ink);
+  position: relative;
+  padding-left: 1.5em;
+  margin-bottom: 0.5em;
 }

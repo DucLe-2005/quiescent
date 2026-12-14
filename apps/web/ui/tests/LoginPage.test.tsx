@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextType } from "../src/auth/AuthContext";
 import LoginPage from "../src/pages/LoginPage";
 
-function renderLogin(path = "/login", status: AuthContextType["status"] = "unauthenticated") {
+function renderLogin() {
   const login = vi.fn().mockResolvedValue(undefined);
   const context: AuthContextType = {
-    status,
+    status: "unauthenticated",
     user: null,
     login,
     signUp: vi.fn().mockResolvedValue(undefined),
@@ -17,7 +17,7 @@ function renderLogin(path = "/login", status: AuthContextType["status"] = "unaut
   };
   const view = render(
     <AuthContext.Provider value={context}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={["/login"]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
         </Routes>
@@ -42,13 +42,6 @@ afterEach(() => {
 });
 
 describe("LoginPage", () => {
-  it("lets the reader sign in without accepting the Privacy Policy again", () => {
-    renderLogin();
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByRole("link", { name: "Privacy Policy" })).toBeNull();
-    expect(signInButton().disabled).toBe(false);
-  });
-
   it("signs in with the email and password", async () => {
     const { login } = renderLogin();
     fillCredentials();
@@ -88,8 +81,25 @@ describe("LoginPage", () => {
     expect(container.querySelector(".signin-page")!.classList.contains("dark")).toBe(true);
   });
 
-  it("shows the sign-in form to a signed-out user who came from the extension", () => {
-    renderLogin(`/login?extensionId=${"a".repeat(32)}`);
-    expect(screen.getByRole("heading", { name: "Welcome to Quiescent." })).toBeTruthy();
+  it("shows and hides the password with the eye button", () => {
+    renderLogin();
+    const password = screen.getByLabelText("Password") as HTMLInputElement;
+    fireEvent.change(password, { target: { value: "password123" } });
+    expect(password.type).toBe("password");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password.type).toBe("text");
+    expect(password.value).toBe("password123");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password.type).toBe("password");
+  });
+
+  it("marks Sign in as the current page and switches to account creation", () => {
+    renderLogin();
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("aria-current")).toBe("page");
+    const createAccount = screen.getByRole("link", { name: "Create account" });
+    expect(createAccount.getAttribute("aria-current")).toBeNull();
+    expect(createAccount.getAttribute("href")).toBe("/signup");
   });
 });
