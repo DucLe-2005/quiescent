@@ -1,11 +1,12 @@
-import { ArrowLeft, Check, Highlighter, Maximize, Minimize, MessageSquarePlus, PanelRightOpen, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { ArrowLeft, Check, Maximize, Minimize, PanelRightOpen, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Link, useBlocker, useOutletContext, useParams } from "react-router-dom";
 
 import { useAuth } from "@/auth/useAuth";
 import { ReaderHtml } from "@/components/reader/ReaderHtml";
 import { ReaderHighlightPopover } from "@/components/reader/ReaderHighlightPopover";
 import { ReaderNotesPanel } from "@/components/reader/ReaderNotesPanel";
+import { ReaderSelectionToolbar } from "@/components/reader/ReaderSelectionToolbar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { useReaderAnnotations } from "@/hooks/useReaderAnnotations";
@@ -14,6 +15,7 @@ import { useReadingProgress } from "@/hooks/useReadingProgress";
 import type { RegisterLogoutGuard } from "@/layout";
 import type { FinishReadingVisit, SavedReadingSession } from "@/types/reader";
 import { setLibraryItemStatus } from "@/service/library.service";
+import { readAnnotationColors, storeAnnotationColors, type AnnotationAction } from "@/utils/annotationColorStorage";
 import { getSelectionBounds, type ReaderSection, type SelectedText, type SelectionBounds } from "@/utils/readerAnnotations";
 
 function SavedArticle({ userId, articleId, session, finishVisitRef }: {
@@ -43,6 +45,13 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
   const [annotationPopover, setAnnotationPopover] = useState<{ id: string; bounds: SelectionBounds } | null>(null);
   const [finished, setFinished] = useState(session.resource.status === "finished");
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [annotationColors, setAnnotationColors] = useState(() => readAnnotationColors(userId));
+
+  function changeAnnotationColor(action: AnnotationAction, color: string) {
+    const next = { ...annotationColors, [action]: color };
+    setAnnotationColors(next);
+    storeAnnotationColors(userId, next);
+  }
 
   function clearSelection() {
     setSelection(null);
@@ -125,9 +134,9 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
     const marks = document.querySelectorAll<HTMLElement>("mark[data-annotation-id]");
     marks.forEach((mark) => mark.classList.remove("reader-annotation-active"));
     if (!annotationPopover) return;
-    const activeMark = Array.from(marks).find((mark) => mark.dataset.annotationId === annotationPopover.id);
-    activeMark?.classList.add("reader-annotation-active");
-    return () => activeMark?.classList.remove("reader-annotation-active");
+    const activeMarks = Array.from(marks).filter((mark) => mark.dataset.annotationId === annotationPopover.id);
+    activeMarks.forEach((mark) => mark.classList.add("reader-annotation-active"));
+    return () => activeMarks.forEach((mark) => mark.classList.remove("reader-annotation-active"));
   }, [annotationPopover]);
 
   useEffect(() => {
@@ -281,13 +290,15 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
   }
 
   function jumpToAnnotation(annotation: (typeof annotations)[number]) {
-    const mark = Array.from(document.querySelectorAll<HTMLElement>("mark[data-annotation-id]"))
-      .find((element) => element.dataset.annotationId === annotation.id);
-    if (!mark) return;
-    mark.scrollIntoView({ behavior: "smooth", block: "center" });
-    mark.classList.remove("reader-annotation-flash");
-    void mark.offsetWidth;
-    mark.classList.add("reader-annotation-flash");
+    const marks = Array.from(document.querySelectorAll<HTMLElement>("mark[data-annotation-id]"))
+      .filter((element) => element.dataset.annotationId === annotation.id);
+    if (marks.length === 0) return;
+    marks[0].scrollIntoView({ behavior: "smooth", block: "center" });
+    for (const mark of marks) {
+      mark.classList.remove("reader-annotation-flash");
+      void mark.offsetWidth;
+      mark.classList.add("reader-annotation-flash");
+    }
   }
 
   const currentSection = activeSectionIndex === 0 ? "Introduction" : sections[activeSectionIndex - 1]?.title ?? "Introduction";
@@ -298,7 +309,10 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
     : null;
 
   return (
-    <div className={`reader-page relative min-w-0 flex-1 ${panelOpen ? "reader-page-panel-open" : ""}`}>
+    <div
+      className={`reader-page relative min-w-0 flex-1 ${panelOpen ? "reader-page-panel-open" : ""}`}
+      style={{ "--reader-highlight-color": annotationColors.highlight, "--reader-note-color": annotationColors.note } as CSSProperties}
+    >
       <div className="reader-main min-w-0 px-4 text-library-foreground md:px-8">
         <div className="reader-sticky-controls sticky top-[var(--workspace-header,0px)] z-10">
           <div className="reader-progress-row">
@@ -398,36 +412,18 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
         Section {sectionNumber} / {sectionCount}
       </div>
       {selection && selectionBounds && !addingNote && (
-        <div
-          role="toolbar"
-          aria-label="Text selection actions"
-          className="reader-selection-toolbar fixed z-50 flex -translate-x-1/2 items-center gap-1 rounded-lg bg-library-foreground p-1 text-library-background shadow-xl"
+        <ReaderSelectionToolbar
           style={{
-            left: `${Math.min(Math.max(selectionBounds.left + selectionBounds.width / 2, 112), window.innerWidth - 112)}px`,
+            left: `${Math.min(Math.max(selectionBounds.left + selectionBounds.width / 2, 160), window.innerWidth - 160)}px`,
             top: `${selectionBounds.top > 56 ? selectionBounds.top - 8 : selectionBounds.bottom + 8}px`,
             transform: `translate(-50%, ${selectionBounds.top > 56 ? "-100%" : "0"})`,
           }}
-          onMouseDown={(event) => event.preventDefault()}
-        >
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm hover:bg-library-background/10 focus-visible:outline-2 focus-visible:outline-offset-2"
-            disabled={savingAnnotation}
-            onClick={() => void addHighlight()}
-          >
-            <Highlighter aria-hidden="true" className="size-4" /> Highlight
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm hover:bg-library-background/10 focus-visible:outline-2 focus-visible:outline-offset-2"
-            disabled={savingAnnotation}
-            onClick={() => {
-              void beginNoteForSelection();
-            }}
-          >
-            <MessageSquarePlus aria-hidden="true" className="size-4" /> Add note
-          </button>
-        </div>
+          colors={annotationColors}
+          disabled={savingAnnotation}
+          onHighlight={() => void addHighlight()}
+          onAddNote={() => void beginNoteForSelection()}
+          onColorChange={changeAnnotationColor}
+        />
       )}
       {openAnnotation && annotationPopover && (
         <ReaderHighlightPopover
