@@ -18,7 +18,7 @@ const saveStatusText: Record<SaveState, string> = {
   error: "",
 };
 
-const webOrigin = import.meta.env.VITE_WEB_BASE_URL || "http://localhost:5173";
+const webOrigin = import.meta.env.VITE_WEB_BASE_URL || (import.meta.env.PROD ? "https://quiescent-staging.netlify.app" : "http://localhost:5173");
 
 // A failed check counts as readable; the save itself still reports pages with no article.
 async function checkReaderable(tabId: number): Promise<boolean> {

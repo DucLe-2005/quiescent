@@ -1,103 +1,11 @@
 {
-  "id": "42a04a65-2a50-45df-952f-406dc437b72f",
-  "prevId": "374ae3a4-8e4c-429f-9600-eff8dd1e706f",
+  "id": "f14691ae-62eb-4e6b-9305-c4022373d6c3",
+  "prevId": "d6a21c0b-9f42-4c1f-9c42-67a50573be49",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.folder_readings": {
-      "name": "folder_readings",
-      "schema": "",
-      "columns": {
-        "folder_id": {
-          "name": "folder_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "resource_id": {
-          "name": "resource_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "folder_reading_user_resource_idx": {
-          "name": "folder_reading_user_resource_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "resource_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "folder_reading_folder_owner_fk": {
-          "name": "folder_reading_folder_owner_fk",
-          "tableFrom": "folder_readings",
-          "tableTo": "reading_folders",
-          "columnsFrom": [
-            "folder_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "folder_reading_resource_owner_fk": {
-          "name": "folder_reading_resource_owner_fk",
-          "tableFrom": "folder_readings",
-          "tableTo": "reader_resources",
-          "columnsFrom": [
-            "resource_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "folder_readings_folder_id_resource_id_pk": {
-          "name": "folder_readings_folder_id_resource_id_pk",
-          "columns": [
-            "folder_id",
-            "resource_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.reading_folders": {
-      "name": "reading_folders",
+    "public.articles": {
+      "name": "articles",
       "schema": "",
       "columns": {
         "id": {
@@ -113,17 +21,43 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
+        "title": {
+          "name": "title",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "color": {
-          "name": "color",
+        "url": {
+          "name": "url",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reading_progress": {
+          "name": "reading_progress",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_accessed_at": {
+          "name": "last_accessed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "created_at": {
           "name": "created_at",
@@ -138,11 +72,17 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "folder_name_unique": {
-          "name": "folder_name_unique",
+        "articles_user_url_unique": {
+          "name": "articles_user_url_unique",
           "columns": [
             {
               "expression": "user_id",
@@ -151,9 +91,9 @@
               "nulls": "last"
             },
             {
-              "expression": "lower(\"name\")",
+              "expression": "url",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -161,12 +101,48 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "articles_domain_idx": {
+          "name": "articles_domain_idx",
+          "columns": [
+            {
+              "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "articles_user_last_accessed_idx": {
+          "name": "articles_user_last_accessed_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_accessed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
-        "reading_folders_user_id_users_id_fk": {
-          "name": "reading_folders_user_id_users_id_fk",
-          "tableFrom": "reading_folders",
+        "articles_user_id_users_id_fk": {
+          "name": "articles_user_id_users_id_fk",
+          "tableFrom": "articles",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -179,25 +155,12 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "folder_owner_unique": {
-          "name": "folder_owner_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "user_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "folder_name_check": {
-          "name": "folder_name_check",
-          "value": "char_length(\"reading_folders\".\"name\") BETWEEN 1 AND 40 AND \"reading_folders\".\"name\" = btrim(\"reading_folders\".\"name\")"
-        },
-        "folder_color_check": {
-          "name": "folder_color_check",
-          "value": "\"reading_folders\".\"color\" IN ('harbor', 'heather', 'teal', 'celadon')"
+        "articles_reading_progress_check": {
+          "name": "articles_reading_progress_check",
+          "value": "\"articles\".\"reading_progress\" BETWEEN 0 AND 100"
         }
       },
       "isRLSEnabled": false
@@ -560,6 +523,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "navigation_state": {
+          "name": "navigation_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'resource'"
+        },
         "initial_progress": {
           "name": "initial_progress",
           "type": "integer",
@@ -735,11 +705,15 @@
         },
         "reader_session_position_check": {
           "name": "reader_session_position_check",
-          "value": "(\"reader_sessions\".\"scroll_offset\" IS NULL OR \"reader_sessions\".\"scroll_offset\" >= 0) AND (\"reader_sessions\".\"page_number\" IS NULL OR \"reader_sessions\".\"page_number\" >= 1)"
+          "value": "(\"reader_sessions\".\"scroll_offset\" IS NULL OR \"reader_sessions\".\"scroll_offset\" >= 0) AND (\"reader_sessions\".\"page_number\" IS NULL OR \"reader_sessions\".\"page_number\" >= 1) AND NOT (\"reader_sessions\".\"scroll_offset\" IS NOT NULL AND \"reader_sessions\".\"page_number\" IS NOT NULL)"
+        },
+        "reader_session_navigation_check": {
+          "name": "reader_session_navigation_check",
+          "value": "\"reader_sessions\".\"navigation_state\" IN ('resource','history')"
         },
         "reader_session_status_check": {
           "name": "reader_session_status_check",
-          "value": "\"reader_sessions\".\"status\" IN ('active','completed','failed')"
+          "value": "\"reader_sessions\".\"status\" IN ('active','paused','completed','failed')"
         },
         "reader_session_failure_check": {
           "name": "reader_session_failure_check",

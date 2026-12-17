@@ -1,79 +1,11 @@
 {
-  "id": "374ae3a4-8e4c-429f-9600-eff8dd1e706f",
+  "id": "d6a21c0b-9f42-4c1f-9c42-67a50573be49",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.users": {
-      "name": "users",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "password": {
-          "name": "password",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "users_email_unique": {
-          "name": "users_email_unique",
-          "columns": [
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.refresh_tokens": {
-      "name": "refresh_tokens",
+    "public.articles": {
+      "name": "articles",
       "schema": "",
       "columns": {
         "id": {
@@ -89,23 +21,43 @@
           "primaryKey": false,
           "notNull": true
         },
-        "family_id": {
-          "name": "family_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_hash": {
-          "name": "token_hash",
+        "title": {
+          "name": "title",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
+        "url": {
+          "name": "url",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reading_progress": {
+          "name": "reading_progress",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_accessed_at": {
+          "name": "last_accessed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "created_at": {
           "name": "created_at",
@@ -114,19 +66,32 @@
           "notNull": true,
           "default": "now()"
         },
-        "revoked_at": {
-          "name": "revoked_at",
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
       },
       "indexes": {
-        "refresh_tokens_token_hash_unique": {
-          "name": "refresh_tokens_token_hash_unique",
+        "articles_user_url_unique": {
+          "name": "articles_user_url_unique",
           "columns": [
             {
-              "expression": "token_hash",
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "url",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -137,11 +102,32 @@
           "method": "btree",
           "with": {}
         },
-        "refresh_tokens_family_id_idx": {
-          "name": "refresh_tokens_family_id_idx",
+        "articles_domain_idx": {
+          "name": "articles_domain_idx",
           "columns": [
             {
-              "expression": "family_id",
+              "expression": "domain",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "articles_user_last_accessed_idx": {
+          "name": "articles_user_last_accessed_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_accessed_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -154,9 +140,9 @@
         }
       },
       "foreignKeys": {
-        "refresh_tokens_user_id_users_id_fk": {
-          "name": "refresh_tokens_user_id_users_id_fk",
-          "tableFrom": "refresh_tokens",
+        "articles_user_id_users_id_fk": {
+          "name": "articles_user_id_users_id_fk",
+          "tableFrom": "articles",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -171,7 +157,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "articles_reading_progress_check": {
+          "name": "articles_reading_progress_check",
+          "value": "\"articles\".\"reading_progress\" BETWEEN 0 AND 100"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.reader_resources": {
@@ -214,12 +205,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "source_domain": {
           "name": "source_domain",
@@ -377,6 +362,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "navigation_state": {
+          "name": "navigation_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'resource'"
+        },
         "scroll_offset": {
           "name": "scroll_offset",
           "type": "integer",
@@ -398,13 +390,6 @@
         },
         "progress": {
           "name": "progress",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "progress_revision": {
-          "name": "progress_revision",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -564,11 +549,15 @@
         },
         "reader_session_position_check": {
           "name": "reader_session_position_check",
-          "value": "(\"reader_sessions\".\"scroll_offset\" IS NULL OR \"reader_sessions\".\"scroll_offset\" >= 0) AND (\"reader_sessions\".\"page_number\" IS NULL OR \"reader_sessions\".\"page_number\" >= 1)"
+          "value": "(\"reader_sessions\".\"scroll_offset\" IS NULL OR \"reader_sessions\".\"scroll_offset\" >= 0) AND (\"reader_sessions\".\"page_number\" IS NULL OR \"reader_sessions\".\"page_number\" >= 1) AND NOT (\"reader_sessions\".\"scroll_offset\" IS NOT NULL AND \"reader_sessions\".\"page_number\" IS NOT NULL)"
+        },
+        "reader_session_navigation_check": {
+          "name": "reader_session_navigation_check",
+          "value": "\"reader_sessions\".\"navigation_state\" IN ('resource','history')"
         },
         "reader_session_status_check": {
           "name": "reader_session_status_check",
-          "value": "\"reader_sessions\".\"status\" IN ('active','completed','failed')"
+          "value": "\"reader_sessions\".\"status\" IN ('active','paused','completed','failed')"
         },
         "reader_session_failure_check": {
           "name": "reader_session_failure_check",
@@ -577,8 +566,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.reader_annotations": {
-      "name": "reader_annotations",
+    "public.refresh_tokens": {
+      "name": "refresh_tokens",
       "schema": "",
       "columns": {
         "id": {
@@ -594,39 +583,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "resource_id": {
-          "name": "resource_id",
+        "family_id": {
+          "name": "family_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
+        "token_hash": {
+          "name": "token_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "quote": {
-          "name": "quote",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "start_offset": {
-          "name": "start_offset",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_offset": {
-          "name": "end_offset",
-          "type": "integer",
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
@@ -636,26 +607,35 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "reader_annotation_resource_idx": {
-          "name": "reader_annotation_resource_idx",
+        "refresh_tokens_token_hash_unique": {
+          "name": "refresh_tokens_token_hash_unique",
           "columns": [
             {
-              "expression": "resource_id",
+              "expression": "token_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "refresh_tokens_family_id_idx": {
+          "name": "refresh_tokens_family_id_idx",
+          "columns": [
             {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "start_offset",
+              "expression": "family_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -668,9 +648,9 @@
         }
       },
       "foreignKeys": {
-        "reader_annotations_user_id_users_id_fk": {
-          "name": "reader_annotations_user_id_users_id_fk",
-          "tableFrom": "reader_annotations",
+        "refresh_tokens_user_id_users_id_fk": {
+          "name": "refresh_tokens_user_id_users_id_fk",
+          "tableFrom": "refresh_tokens",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -680,44 +660,80 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "reader_annotation_owner_fk": {
-          "name": "reader_annotation_owner_fk",
-          "tableFrom": "reader_annotations",
-          "tableTo": "reader_resources",
-          "columnsFrom": [
-            "resource_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "reader_annotation_kind_check": {
-          "name": "reader_annotation_kind_check",
-          "value": "\"reader_annotations\".\"kind\" IN ('highlight','note')"
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
-        "reader_annotation_quote_check": {
-          "name": "reader_annotation_quote_check",
-          "value": "length(trim(\"reader_annotations\".\"quote\")) > 0"
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
-        "reader_annotation_note_check": {
-          "name": "reader_annotation_note_check",
-          "value": "(\n    (\"reader_annotations\".\"kind\" = 'highlight' AND (\"reader_annotations\".\"note\" IS NULL OR length(trim(\"reader_annotations\".\"note\")) > 0))\n    OR (\"reader_annotations\".\"kind\" = 'note' AND \"reader_annotations\".\"note\" IS NOT NULL AND length(trim(\"reader_annotations\".\"note\")) > 0)\n  )"
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
-        "reader_annotation_position_check": {
-          "name": "reader_annotation_position_check",
-          "value": "\"reader_annotations\".\"start_offset\" >= 0 AND \"reader_annotations\".\"end_offset\" > \"reader_annotations\".\"start_offset\""
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
+      "indexes": {
+        "users_email_unique": {
+          "name": "users_email_unique",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
