@@ -1,9 +1,10 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Menu } from "@base-ui/react/menu";
-import { Check, Ellipsis, Globe, Turtle } from "lucide-react";
+import { Check, Ellipsis, Globe } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { ProgressTurtle } from "@/components/custom/ProgressTurtle";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ApiError } from "@/api/apiClient";
@@ -39,9 +40,10 @@ function SourceIcon({ domain }: { domain: string }) {
   ) : <Globe className="size-4 shrink-0" aria-hidden="true" />;
 }
 
-export function LibraryCard({ item, folderId, onStatusChange, onDelete }: {
+export function LibraryCard({ item, folderId, showStatusTag, onStatusChange, onDelete }: {
   item: LibraryItem;
   folderId?: string;
+  showStatusTag: boolean;
   onStatusChange: (id: string, status: LibraryItem["state"], restoreFocus: boolean) => void;
   onDelete: (item: LibraryItem) => void;
 }) {
@@ -55,6 +57,7 @@ export function LibraryCard({ item, folderId, onStatusChange, onDelete }: {
   const [statusUpdate, setStatusUpdate] = useState<"idle" | "saving" | "error">("idle");
   const [deleteState, setDeleteState] = useState<"closed" | "confirming" | "deleting" | "error">("closed");
   const isPdf = item.type === "pdf";
+  const readMinutes = item.state === "not_started" && !isPdf ? item.estimatedReadingMinutes : null;
   const itemKind = isPdf ? "PDF" : "article";
   const deleting = deleteState === "deleting";
   const progress = Number.isFinite(item.readingProgress)
@@ -102,9 +105,12 @@ export function LibraryCard({ item, folderId, onStatusChange, onDelete }: {
   }
 
   return (
-    <article ref={card} className="library-card">
+    <article ref={card} className="library-card flex flex-col">
       <div className="grid grid-cols-[minmax(0,1fr)_2rem] items-start gap-2">
-        <h3 className="workspace-title min-w-0 text-[1.375rem] leading-[1.12] wrap-anywhere">
+        <h3 className="library-card-title min-w-0 wrap-anywhere">
+          <span className="mr-1.5 inline-block align-middle text-library-muted-foreground">
+            <SourceIcon key={item.domain} domain={item.domain} />
+          </span>
           {isPdf ? item.title : <Link to={`/library/read/${item.id}`}>{item.title}</Link>}
         </h3>
         <Menu.Root modal={false}>
@@ -160,13 +166,9 @@ export function LibraryCard({ item, folderId, onStatusChange, onDelete }: {
           </Menu.Portal>
         </Menu.Root>
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-sm italic text-library-muted-foreground">
-        <SourceIcon key={item.domain} domain={item.domain} />
-        <span className="min-w-0 wrap-anywhere">{item.domain}</span>
-      </p>
-      {(item.state === "finished" || isPdf) && (
+      {((!showStatusTag && item.state === "finished") || isPdf) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-library-muted-foreground">
-          {item.state === "finished" && (
+          {!showStatusTag && item.state === "finished" && (
             <span className="inline-flex items-center gap-1 font-semibold text-(--workspace-finished)">
               <Check className="size-3.5" aria-hidden="true" /> Finished
             </span>
@@ -174,20 +176,28 @@ export function LibraryCard({ item, folderId, onStatusChange, onDelete }: {
           {isPdf && <span>PDF unavailable</span>}
         </div>
       )}
-      {item.lastOpenedAt && (
-        <p className="mt-1.5 text-xs text-library-muted-foreground">
-          Last opened <time dateTime={item.lastOpenedAt}>{openedDateFormat.format(new Date(item.lastOpenedAt))}</time>
-        </p>
+      {(readMinutes || item.lastOpenedAt || showStatusTag) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-library-muted-foreground">
+          {readMinutes ? <span>{readMinutes} min read</span> : null}
+          {item.lastOpenedAt && (
+            <p>Last opened <time dateTime={item.lastOpenedAt}>{openedDateFormat.format(new Date(item.lastOpenedAt))}</time></p>
+          )}
+          {showStatusTag && (
+            <span className="library-status-label ml-auto text-[0.6875rem] font-semibold" data-state={item.state}>
+              {item.state === "reading" ? "In progress" : libraryStatusLabels[item.state]}
+            </span>
+          )}
+        </div>
       )}
       {item.state === "reading" && (
-        <div className="mt-3 flex items-center gap-4 text-xs tabular-nums">
+        <div className="mt-auto flex items-center gap-4 pt-3 text-xs tabular-nums">
           <div className="relative min-w-0 flex-1">
             <Progress
               value={progress}
               aria-label={`Reading progress for ${item.title}`}
               className="[&_[data-slot=progress-indicator]]:bg-(--q-harbor) [&_[data-slot=progress-track]]:bg-library-border"
             />
-            <Turtle aria-hidden="true" className="library-progress-marker" style={{ left: `${progress}%` }} />
+            <ProgressTurtle progress={progress} />
           </div>
           <span className="min-w-7 text-right">{progress}%</span>
         </div>

@@ -12,6 +12,7 @@ export interface LibraryItem {
   createdAt: string;
   lastOpenedAt: string | null;
   readingProgress: number;
+  estimatedReadingMinutes?: number | null;
   state: keyof typeof libraryStatusLabels;
 }
 

@@ -15,29 +15,29 @@ export function FolderNavigation() {
   if (loading || foldersLoading || foldersError) return null;
   const links = unfiled.length ? [{ id: "unfiled", name: "Unfiled", color: undefined }, ...folders] : folders;
   return (
-    <SidebarGroup className="px-3 group-data-[collapsible=icon]:px-2">
-      <SidebarGroupLabel className="font-bold tracking-widest uppercase">Reading folders</SidebarGroupLabel>
-      <SidebarMenu>
+    <SidebarGroup className="px-3.5 group-data-[collapsible=icon]:px-2">
+      <SidebarGroupLabel>Reading folders</SidebarGroupLabel>
+      <SidebarMenu className="group-data-[collapsible=icon]:gap-2">
         {links.map(({ id, name, color }) => (
           <SidebarMenuItem key={id}>
             <SidebarMenuButton
               render={<Link to={folderUrl(id)} onClick={() => setOpenMobile(false)} aria-label={name} />}
               isActive={params.get("folder") === id}
               tooltip={name}
-              className="h-9 px-3"
+              className="h-10 gap-2.5 rounded-lg px-2"
             >
               <FolderIcon color={color} filled={!!contents.get(id)?.length} />
-              <span className="flex-1 truncate">{name}</span>
-              <span className="text-xs text-library-muted-foreground">{contents.get(id)?.length}</span>
+              <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">{name}</span>
+              <span className="text-xs text-library-muted-foreground group-data-[collapsible=icon]:hidden">{contents.get(id)?.length}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         ))}
         <SidebarMenuItem>
-          <SidebarMenuButton tooltip="Add folder" onClick={event => {
+          <SidebarMenuButton aria-label="Add folder" className="h-10 rounded-lg" tooltip="Add folder" onClick={event => {
             setOpenMobile(false);
             open({ kind: "create" }, event.currentTarget);
           }}>
-            <Plus /><span>Add folder</span>
+            <Plus /><span className="group-data-[collapsible=icon]:hidden">Add folder</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

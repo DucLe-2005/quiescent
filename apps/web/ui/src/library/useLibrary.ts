@@ -4,6 +4,10 @@ import type { LibraryItem, ReadingFolder } from "@/types/library";
 export const overviewUrl = "/library?view=folders";
 export const folderUrl = (id: string) => overviewUrl + "&folder=" + id;
 
+export function readingLabel(count: number) {
+  return count + (count === 1 ? " reading" : " readings");
+}
+
 export function indexLibrary(items: LibraryItem[], folders: ReadingFolder[]) {
   const byId = new Map(items.map(item => [item.id, item]));
   const folderIds = new Map<string, string[]>();

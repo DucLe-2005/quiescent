@@ -30,6 +30,64 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
+it("keeps the Library heading, totals and folder action across views", async () => {
+  open("/library");
+  const totals = await screen.findByText("2 folders · 2 readings");
+  const title = screen.getByRole("heading", { name: "Library", level: 1 });
+  const create = screen.getByRole("button", { name: "New folder" });
+  expect(screen.getByRole("link", { name: "By status" })).toHaveAttribute("aria-current", "page");
+  fireEvent.click(screen.getByRole("link", { name: "By folder" }));
+  expect(screen.getByRole("link", { name: "By folder" })).toHaveAttribute("aria-current", "page");
+  expect(title).toBeVisible();
+  expect(totals).toBeVisible();
+  expect(create).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Reading folders" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "My folders", level: 2 })).toBeVisible();
+});
+
+it("shows the favicon beside the title without displaying the domain", async () => {
+  open("/library");
+  const title = await screen.findByRole("heading", { name: "A" });
+  expect(title.querySelector("img")).toHaveAttribute("src", "https://example.com/favicon.ico");
+  expect(screen.queryAllByText("example.com")).toHaveLength(0);
+});
+
+it("positions the reader turtle at the saved reading percentage", async () => {
+  vi.mocked(listLibraryItems).mockResolvedValue([{ ...items[0], state: "reading", readingProgress: 37 }]);
+  open("/library");
+  const bar = await screen.findByRole("progressbar", { name: "Reading progress for A" });
+  const turtle = bar.parentElement?.querySelector("svg.progress-turtle");
+  expect(turtle).toHaveStyle({ left: "37%" });
+  expect(turtle).toHaveAttribute("aria-hidden", "true");
+});
+
+it.each(["/library", "/library?view=folders&folder=unfiled"])("shows estimates only for Read Later articles in %s", async path => {
+  vi.mocked(folderService.list).mockResolvedValue([]);
+  vi.mocked(listLibraryItems).mockResolvedValue([
+    { ...items[0], state: "not_started", estimatedReadingMinutes: 2 },
+    { ...items[1], estimatedReadingMinutes: 2 },
+    { ...items[0], id: "C", state: "not_started", estimatedReadingMinutes: null },
+  ]);
+  open(path);
+  expect(await screen.findByText("2 min read")).toBeVisible();
+  expect(screen.queryByText(/0 min read/)).toBeNull();
+});
+
+it.each(["unfiled", "Research"])("labels every reading by status in %s", async folder => {
+  vi.mocked(listLibraryItems).mockResolvedValue([
+    { ...items[0], state: "reading", readingProgress: 0 },
+    items[1],
+    { ...items[0], id: "C", title: "C", state: "not_started", readingProgress: 0 },
+  ]);
+  vi.mocked(folderService.list).mockResolvedValue(folder === "unfiled" ? [] : [
+    { ...folders[0], readingIds: ["A", "B", "C"] },
+  ]);
+  open("/library?view=folders&folder=" + folder);
+  expect(await screen.findByText("In progress")).toHaveAttribute("data-state", "reading");
+  expect(screen.getByText("Finished")).toHaveAttribute("data-state", "finished");
+  expect(screen.getByText("Read Later")).toHaveAttribute("data-state", "not_started");
+});
+
 it("counts each reading once and only searches named folders", async () => {
   open();
   expect(await screen.findByText("2 folders · 2 readings")).toBeVisible();
