@@ -108,18 +108,6 @@
   color: var(--q-ink);
 }
 
-.library-controls label:last-of-type select {
-  min-width: min(12rem, 50vw);
-}
-
-.library-controls button {
-  min-height: 2.25rem;
-  color: var(--q-harbor);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .library-lane,
 .library-status-label {
   --lane-ground: var(--workspace-reading-bg);

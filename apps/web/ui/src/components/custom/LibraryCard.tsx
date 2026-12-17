@@ -1,6 +1,6 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Menu } from "@base-ui/react/menu";
-import { Check, Ellipsis, Turtle } from "lucide-react";
+import { Check, Ellipsis, Globe, Turtle } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -8,10 +8,32 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { deleteLibraryItem, setLibraryItemStatus } from "@/service/library.service";
 import { libraryStatusLabels, type LibraryItem } from "@/types/library";
-import { formatDate } from "@/utils/format";
 
-const openedDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const openedDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const statuses = Object.keys(libraryStatusLabels) as LibraryItem["state"][];
+
+function SourceIcon({ domain }: { domain: string }) {
+  const [failed, setFailed] = useState(false);
+  let faviconUrl: string | null = null;
+  try {
+    const url = new URL(`https://${domain}/favicon.ico`);
+    if (url.host === domain && !url.username && !url.password) faviconUrl = url.href;
+  } catch {
+    // Uploaded PDFs and missing domains have no website favicon.
+  }
+
+  return faviconUrl && !failed ? (
+    <img
+      src={faviconUrl}
+      alt=""
+      width={16}
+      height={16}
+      className="size-4 shrink-0"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  ) : <Globe className="size-4 shrink-0" aria-hidden="true" />;
+}
 
 export function LibraryCard({ item, onStatusChange, onDelete }: {
   item: LibraryItem;
@@ -58,7 +80,7 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
 
   return (
     <article ref={card} className="library-card">
-      <div className="flex items-start justify-between gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_2rem] items-start gap-2">
         <h3 className="workspace-title min-w-0 text-[1.375rem] leading-[1.12] wrap-anywhere">
           {isPdf ? item.title : <Link to={`/library/read/${item.id}`}>{item.title}</Link>}
         </h3>
@@ -68,7 +90,7 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
             id={`library-status-${item.id}`}
             aria-label={`Actions for ${item.title}`}
             aria-busy={statusUpdate === "saving"}
-            render={<Button variant="ghost" size="icon" className="-mt-1 -mr-1 aria-busy:opacity-60" />}
+            render={<Button variant="ghost" size="icon" className="-mt-1 aria-busy:opacity-60" />}
           >
             <Ellipsis aria-hidden="true" />
           </Menu.Trigger>
@@ -105,16 +127,20 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
           </Menu.Portal>
         </Menu.Root>
       </div>
-      <p className="mt-2 text-sm wrap-anywhere italic text-library-muted-foreground">{item.domain}</p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-library-muted-foreground">
-        <span>Saved <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></span>
-        {item.state === "finished" && (
-          <span className="inline-flex items-center gap-1 font-semibold text-(--workspace-finished)">
-            <Check className="size-3.5" aria-hidden="true" /> Finished
-          </span>
-        )}
-        {isPdf && <span>PDF unavailable</span>}
-      </div>
+      <p className="mt-2 flex items-center gap-1.5 text-sm italic text-library-muted-foreground">
+        <SourceIcon k   ey={item.domain} domain={item.domain} />
+        <span className="min-w-0 wrap-anywhere">{item.domain}</span>
+      </p>
+      {(item.state === "finished" || isPdf) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-library-muted-foreground">
+          {item.state === "finished" && (
+            <span className="inline-flex items-center gap-1 font-semibold text-(--workspace-finished)">
+              <Check className="size-3.5" aria-hidden="true" /> Finished
+            </span>
+          )}
+          {isPdf && <span>PDF unavailable</span>}
+        </div>
+      )}
       {item.lastOpenedAt && (
         <p className="mt-1.5 text-xs text-library-muted-foreground">
           Last opened <time dateTime={item.lastOpenedAt}>{openedDateFormat.format(new Date(item.lastOpenedAt))}</time>
