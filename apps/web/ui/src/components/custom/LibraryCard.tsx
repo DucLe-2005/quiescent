@@ -6,6 +6,10 @@ import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { ApiError } from "@/api/apiClient";
+import { useFolderDialog } from "@/library/useFolderDialog";
+import { useLibrary } from "@/library/useLibrary";
+import { folderService } from "@/service/folders.service";
 import { deleteLibraryItem, setLibraryItemStatus } from "@/service/library.service";
 import { libraryStatusLabels, type LibraryItem } from "@/types/library";
 
@@ -35,11 +39,16 @@ function SourceIcon({ domain }: { domain: string }) {
   ) : <Globe className="size-4 shrink-0" aria-hidden="true" />;
 }
 
-export function LibraryCard({ item, onStatusChange, onDelete }: {
+export function LibraryCard({ item, folderId, onStatusChange, onDelete }: {
   item: LibraryItem;
+  folderId?: string;
   onStatusChange: (id: string, status: LibraryItem["state"], restoreFocus: boolean) => void;
   onDelete: (item: LibraryItem) => void;
 }) {
+  const open = useFolderDialog();
+  const { folderIds, updateMemberships, foldersLoading, foldersError } = useLibrary();
+  const [removing, setRemoving] = useState(false);
+  const [folderError, setFolderError] = useState("");
   const card = useRef<HTMLElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const cancelDelete = useRef<HTMLButtonElement>(null);
@@ -64,6 +73,20 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
       setStatusUpdate("idle");
     } catch {
       setStatusUpdate("error");
+    }
+  }
+
+  async function removeFromFolder() {
+    if (!folderId || removing) return;
+    setRemoving(true);
+    setFolderError("");
+    try {
+      const remaining = (folderIds.get(item.id) ?? []).filter(id => id !== folderId);
+      updateMemberships(await folderService.assign(item.id, remaining));
+      document.getElementById("folder-title")?.focus();
+    } catch (error) {
+      setFolderError(error instanceof ApiError ? error.message : "Changes couldn’t be saved. Check your connection and try again.");
+      setRemoving(false);
     }
   }
 
@@ -115,6 +138,16 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
                   ))}
                 </Menu.RadioGroup>
                 <Menu.Separator className="my-1 border-t border-library-border" />
+                <Menu.Item className="folder-action" disabled={foldersLoading || foldersError || removing}
+                  onClick={() => open({ kind: "assign", readingId: item.id, title: item.title }, menuTrigger.current ?? undefined)}>
+                  Move to folder…
+                </Menu.Item>
+                {folderId && (
+                  <Menu.Item className="folder-action" disabled={removing || foldersError} onClick={() => void removeFromFolder()}>
+                    Remove from this folder
+                  </Menu.Item>
+                )}
+                <Menu.Separator className="my-1 border-t border-library-border" />
                 <Menu.Item
                   disabled={statusUpdate === "saving"}
                   onClick={() => setDeleteState("confirming")}
@@ -128,7 +161,7 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
         </Menu.Root>
       </div>
       <p className="mt-2 flex items-center gap-1.5 text-sm italic text-library-muted-foreground">
-        <SourceIcon k   ey={item.domain} domain={item.domain} />
+        <SourceIcon key={item.domain} domain={item.domain} />
         <span className="min-w-0 wrap-anywhere">{item.domain}</span>
       </p>
       {(item.state === "finished" || isPdf) && (
@@ -159,6 +192,7 @@ export function LibraryCard({ item, onStatusChange, onDelete }: {
           <span className="min-w-7 text-right">{progress}%</span>
         </div>
       )}
+      {folderError && <p role="alert" className="mt-2 text-xs text-destructive">{folderError}</p>}
       {statusUpdate === "error" && <p role="alert" className="mt-2 text-xs text-destructive">Couldn’t update the status. Try again.</p>}
       <AlertDialog.Root open={deleteState !== "closed"} onOpenChange={(open) => {
         if (!open && !deleting) setDeleteState("closed");

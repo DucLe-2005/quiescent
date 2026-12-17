@@ -1,13 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-
 import { ExtensionInstallBanner } from "@/components/custom/ExtensionInstallBanner";
+import { useExtensionPresence } from "@/hooks/useExtensionPresence";
+import { FolderMenu } from "@/library/FolderMenu";
+import { useFolderDialog } from "@/library/useFolderDialog";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { LibraryCard } from "@/components/custom/LibraryCard";
 import { Button } from "@/components/ui/button";
-import { useExtensionPresence } from "@/hooks/useExtensionPresence";
-import { listLibraryItems } from "@/service/library.service";
+import { FolderIcon } from "@/library/FolderIcon";
+import { FolderOverview, ReadingCount } from "@/library/FolderOverview";
+import { overviewUrl, useLibrary } from "@/library/useLibrary";
 import { libraryStatusLabels, type LibraryItem } from "@/types/library";
-
-type LibraryResult = { items: LibraryItem[] } | { error: true };
 
 const lanes = [
   { state: "reading", empty: "Nothing in progress. Open something from Read Later to start." },
@@ -15,115 +18,138 @@ const lanes = [
   { state: "finished", empty: "Nothing finished yet. Finished articles will appear here." },
 ] as const;
 
-function LibraryBoard({ items, onStatusChange, onDelete }: {
-  items: LibraryItem[];
-  onStatusChange: (id: string, status: LibraryItem["state"], restoreFocus: boolean) => void;
-  onDelete: (item: LibraryItem) => void;
-}) {
+function Readings({ folderId }: { folderId: string | null }) {
+  const open = useFolderDialog();
+  const { items, contents, folders, updateStatus, removeItem } = useLibrary();
   const [sort, setSort] = useState("newest");
-  const sorted = [...items].sort((a, b) => sort === "oldest"
+  const focusTarget = useRef<string | null>(null);
+  const folder = folders.find(entry => entry.id === folderId);
+  const readings = folderId ? contents.get(folderId) : items;
+
+  useLayoutEffect(() => {
+    if (focusTarget.current) document.getElementById(focusTarget.current)?.focus();
+    focusTarget.current = null;
+  }, [items]);
+
+  if (!readings) return <Navigate replace to={overviewUrl} />;
+  const visible = [...readings].sort((a, b) => sort === "oldest"
     ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
     : Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
+  function card(item: LibraryItem) {
+    return (
+      <li key={item.id} className="min-w-0">
+        <LibraryCard item={item} folderId={folder?.id}
+          onStatusChange={(id, state, restoreFocus) => {
+            if (restoreFocus) focusTarget.current = "library-status-" + id;
+            updateStatus(id, state);
+          }}
+          onDelete={() => {
+            focusTarget.current = folderId ? "folder-title" : "library-" + item.state;
+            removeItem(item.id);
+          }}
+        />
+      </li>
+    );
+  }
+
   return (
     <>
-      <div className="library-controls">
-        <label>
-          Sort
-          <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </label>
-      </div>
-      <div className="grid items-start gap-3 @[43rem]:grid-cols-2 @[54rem]:grid-cols-3">
-        {lanes.map(({ state, empty }) => {
-          const entries = sorted.filter((item) => item.state === state);
-          return (
-            <section className="library-lane" data-state={state} key={state} aria-labelledby={`library-${state}`}>
-              <header>
-                <h2 id={`library-${state}`} tabIndex={-1}>{libraryStatusLabels[state]}</h2>
-                <span aria-label={`${entries.length} items`}>{entries.length}</span>
-              </header>
-              {entries.length ? (
-                <ul className="grid gap-2.5">
-                  {entries.map((item) => (
-                    <li key={item.id} className="min-w-0"><LibraryCard item={item} onStatusChange={onStatusChange} onDelete={onDelete} /></li>
-                  ))}
-                </ul>
-              ) : <p className="px-1 py-3 text-sm leading-5 text-library-muted-foreground">{empty}</p>}
-            </section>
-          );
-        })}
-      </div>
+      {folderId && (
+        <div className="max-w-[60rem]">
+          <Link to={overviewUrl} className="inline-flex items-center gap-1 text-sm text-(--q-harbor) hover:underline">
+            <ChevronLeft className="size-3" />Back to all folders
+          </Link>
+          <div className="my-4 flex items-center gap-4">
+            <FolderIcon filled={visible.length > 0} color={folder?.color} className="size-11" />
+            <div className="grid min-w-0 gap-2">
+              <h2 id="folder-title" tabIndex={-1} className="workspace-title text-[clamp(2rem,5cqw,2.5rem)] leading-none wrap-anywhere">
+                {folder?.name ?? "Unfiled readings"}
+              </h2>
+              <ReadingCount items={visible} />
+            </div>
+            {folder && <FolderMenu folder={folder} />}
+          </div>
+        </div>
+      )}
+      {(!folderId || visible.length > 0) && (
+        <div className="library-controls">
+          <label>
+            Sort
+            <select value={sort} onChange={event => setSort(event.target.value)}>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {folderId ? (
+        visible.length ? <ul className="grid items-start gap-3 @[43rem]:grid-cols-2 @[54rem]:grid-cols-3">{visible.map(card)}</ul>
+          : folder ? (
+            <div className="flex max-w-[60rem] flex-wrap items-center gap-3 rounded-[10px] border border-dashed border-library-border px-4 py-3 text-sm text-(--q-text)">
+              <span className="inline-flex items-center gap-3">
+                <FolderIcon color={folder.color} className="size-6" />
+                No readings yet.
+              </span>
+              <Button variant="outline" size="lg" className="border-library-border bg-card px-4 text-card-foreground"
+                onClick={event => open({ kind: "manage", folder }, event.currentTarget)}>
+                Add readings
+              </Button>
+            </div>
+          ) : <p className="text-sm text-library-muted-foreground">All readings are filed.</p>
+      ) : (
+        <div className="grid items-start gap-3 @[43rem]:grid-cols-2 @[54rem]:grid-cols-3">
+          {lanes.map(({ state, empty }) => {
+            const entries = visible.filter(item => item.state === state);
+            return (
+              <section className="library-lane" data-state={state} key={state} aria-labelledby={"library-" + state}>
+                <header>
+                  <h2 id={"library-" + state} tabIndex={-1}>{libraryStatusLabels[state]}</h2>
+                  <span aria-label={entries.length + " items"}>{entries.length}</span>
+                </header>
+                {entries.length ? <ul className="grid gap-2.5">{entries.map(card)}</ul>
+                  : <p className="px-1 py-3 text-sm leading-5 text-library-muted-foreground">{empty}</p>}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
 
 export default function LibraryPage() {
-  const [result, setResult] = useState<LibraryResult | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const focusTarget = useRef<string | null>(null);
   const extension = useExtensionPresence();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    listLibraryItems(controller.signal)
-      .then((items) => {
-        if (!controller.signal.aborted) setResult({ items });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setResult({ error: true });
-      });
-    return () => controller.abort();
-  }, [attempt]);
-
-  useLayoutEffect(() => {
-    if (focusTarget.current === null) return;
-    document.getElementById(focusTarget.current)?.focus();
-    focusTarget.current = null;
-  }, [result]);
-
-  function updateItemStatus(id: string, state: LibraryItem["state"], restoreFocus: boolean) {
-    if (restoreFocus) focusTarget.current = `library-status-${id}`;
-    setResult((current) => current && "items" in current
-      ? { items: current.items.map((item) => item.id === id ? { ...item, state } : item) }
-      : current);
-  }
-
-  function removeItem(item: LibraryItem) {
-    focusTarget.current = `library-${item.state}`;
-    setResult((current) => current && "items" in current
-      ? { items: current.items.filter(({ id }) => id !== item.id) }
-      : current);
-  }
+  const [params] = useSearchParams();
+  const byFolder = params.get("view") === "folders";
+  const folderId = byFolder ? params.get("folder") : null;
+  const { loading, foldersLoading, itemsError, foldersError, refresh, items, folders } = useLibrary();
+  const busy = loading || (byFolder && foldersLoading);
+  const failed = (itemsError && !items.length) || (byFolder && foldersError && !folders.length);
 
   return (
-    <section
-      aria-labelledby="library-title"
-      className="min-w-0 flex-1 bg-library-background px-4 pt-6 pb-16 text-library-foreground md:px-8 md:pt-10"
-    >
+    <section aria-labelledby="library-title" className="min-w-0 flex-1 bg-library-background px-4 pt-6 pb-16 text-library-foreground md:px-8 md:pt-10">
       <div className="@container mx-auto w-full max-w-[92rem]">
-        <header className="border-b border-library-border pb-3">
-          <h1 id="library-title" className="workspace-title text-[2.125rem] leading-none">
-            Library
-          </h1>
+        <header className={folderId ? "sr-only focus-within:not-sr-only" : "mb-5 border-b border-library-border"}>
+          <h1 tabIndex={-1} id="library-title" className={byFolder ? "sr-only" : "workspace-title text-[2.125rem] leading-none"}>Library</h1>
+          <nav aria-label="Library views" className="flex gap-4 text-sm">
+            {[["By status", "/library"], ["By folder", overviewUrl]].map(([label, url], index) => (
+              <Link key={url} to={url} aria-current={byFolder === Boolean(index) ? "page" : undefined}
+                className="-mb-px border-b-2 border-transparent px-1 py-2 hover:text-(--q-harbor) aria-[current=page]:border-current aria-[current=page]:font-bold">
+                {label}
+              </Link>
+            ))}
+          </nav>
         </header>
-
         {extension === "missing" && <ExtensionInstallBanner />}
-
-        {result === null ? (
-          <p role="status" className="mt-7 text-sm text-library-muted-foreground">Loading your library…</p>
-        ) : "error" in result ? (
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <p role="alert" className="text-sm">Your library couldn’t be loaded.</p>
-            <Button variant="outline" size="sm" onClick={() => {
-              setResult(null);
-              setAttempt((previous) => previous + 1);
-            }}>Try again</Button>
+        {(itemsError || foldersError) && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+            {itemsError ? "Your library couldn’t be loaded." : "Your folders couldn’t be loaded."}
+            <Button variant="outline" size="sm" onClick={refresh}>Try again</Button>
           </div>
-        ) : (
-          <LibraryBoard items={result.items} onStatusChange={updateItemStatus} onDelete={removeItem} />
+        )}
+        {busy ? <p role="status">Loading your library…</p> : !failed && (
+          byFolder && !folderId ? <FolderOverview /> : <Readings folderId={folderId} />
         )}
       </div>
     </section>

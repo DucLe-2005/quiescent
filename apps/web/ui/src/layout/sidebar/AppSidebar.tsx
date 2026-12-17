@@ -1,3 +1,4 @@
+import { FolderNavigation } from "@/library/FolderNavigation";
 import { NavLink, useLocation } from "react-router-dom";
 import { BookOpen, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "cn";
@@ -62,6 +63,7 @@ export function AppSidebar({ dark, onLogout }: { dark: boolean; onLogout: () => 
           <SidebarGroupLabel className="font-bold tracking-widest uppercase">Workspace</SidebarGroupLabel>
           {renderNavigation(workspaceNavigation)}
         </SidebarGroup>
+        <FolderNavigation />
       </SidebarContent>
 
       <SidebarFooter className="gap-2 px-3 pb-4 group-data-[collapsible=icon]:px-2">

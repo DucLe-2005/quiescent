@@ -1,9 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { listLibraryItems } from "../src/service/library.service";
+import { notifyReadingHistoryChanged } from "../src/utils/readingHistoryEvents";
 import routes from "../src/App";
 import AuthProvider from "../src/auth/AuthProvider";
 import { TooltipProvider } from "../src/components/ui/tooltip";
@@ -24,6 +26,8 @@ vi.mock("../src/service/auth.service", () => ({
   logout: vi.fn(),
 }));
 
+vi.mock("../src/service/library.service", () => ({ listLibraryItems: vi.fn(async () => []) }));
+vi.mock("../src/service/folders.service", () => ({ folderService: { list: async () => [] } }));
 vi.mock("../src/hooks/use-mobile", () => ({
   useIsMobile: () => false,
 }));
@@ -70,6 +74,25 @@ describe("App routes", () => {
     for (const link of screen.getAllByRole("link", { name: "Get started" })) {
       expect(link).toHaveAttribute("href", "/login");
     }
+  });
+
+  it("shares the library request with Most recent read and refreshes on history changes", async () => {
+    vi.mocked(refreshSession).mockResolvedValue(session);
+    const reading = {
+      title: "Article", domain: "example.com", type: "article", state: "reading",
+      createdAt: "2026-01-01", readingProgress: 10,
+    } as const;
+    vi.mocked(listLibraryItems).mockClear().mockResolvedValueOnce([
+      { ...reading, id: "older", lastOpenedAt: "2026-01-01" },
+      { ...reading, id: "latest", lastOpenedAt: "2026-01-02" },
+    ]);
+    renderApp("/library");
+    const link = await screen.findByRole("link", { name: "Most recent read" });
+    expect(link).toHaveAttribute("href", "/library/read/latest");
+    expect(listLibraryItems).toHaveBeenCalledTimes(1);
+    notifyReadingHistoryChanged();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Most recent read" })).toBeNull());
+    expect(listLibraryItems).toHaveBeenCalledTimes(2);
   });
 
   it("redirects signed-in visitors from home to Library", async () => {

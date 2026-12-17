@@ -1,7 +1,9 @@
+import { FolderDialogs } from "@/library/FolderDialogs";
 import { useCallback, useRef, type CSSProperties } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { cn } from "cn";
 
+import { LibraryProvider } from "@/library/LibraryProvider";
 import { useAuth } from "@/auth/useAuth";
 import { QuiescentLogo } from "@/components/custom/QuiescentLogo";
 import { ThemeToggle } from "@/components/custom/ThemeToggle";
@@ -17,7 +19,7 @@ type LogoutGuard = () => boolean | Promise<boolean>;
 export type RegisterLogoutGuard = (guard: LogoutGuard) => () => void;
 
 export default function AppLayout() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { theme, toggleTheme } = usePublicTheme();
   const dark = theme === "dark";
   const logoutGuard = useRef<LogoutGuard | null>(null);
@@ -65,11 +67,14 @@ export default function AppLayout() {
         </Link>
         <div className="ml-auto"><ThemeToggle dark={dark} onToggle={toggleTheme} /></div>
       </header>
-      <AppSidebar dark={dark} onLogout={handleLogout} />
-
-      <SidebarInset className="min-w-0 bg-library-background">
-        <Outlet context={registerLogoutGuard} />
-      </SidebarInset>
+      <LibraryProvider key={user?.id}>
+        <FolderDialogs>
+          <AppSidebar dark={dark} onLogout={handleLogout} />
+          <SidebarInset className="min-w-0 bg-library-background">
+            <Outlet context={registerLogoutGuard} />
+          </SidebarInset>
+        </FolderDialogs>
+      </LibraryProvider>
     </SidebarProvider>
   );
 }

@@ -14,3 +14,15 @@ export interface LibraryItem {
   readingProgress: number;
   state: keyof typeof libraryStatusLabels;
 }
+
+export const folderColors = ["harbor", "heather", "teal", "celadon"] as const;
+export type FolderColor = typeof folderColors[number];
+
+export interface ReadingFolder {
+  id: string;
+  name: string;
+  color: FolderColor;
+  readingIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
