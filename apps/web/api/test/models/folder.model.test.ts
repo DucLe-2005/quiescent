@@ -105,7 +105,7 @@ describe("folderModel", () => {
   it("should update folder metadata without changing its creation time or another owner's data", async () => {
     const id = await createFolder();
     const [before] = await db.select().from(folders);
-    expect(await folderModel.update(owner, id, { name: "Work", color: "teal" })).toEqual([{ id }]);
+    expect(await folderModel.update(owner, id, { name: "Work", color: "teal" })).toMatchObject([{ id, readingIds: [] }]);
     const [updated] = await db.select().from(folders);
     expect(updated).toMatchObject({ name: "Work", color: "teal", createdAt: before!.createdAt });
     expect(updated!.updatedAt.getTime()).toBeGreaterThanOrEqual(before!.updatedAt.getTime());
@@ -121,10 +121,10 @@ describe("folderModel", () => {
       { folderId: second, resourceId: readingIds[0]!, userId: owner },
       { folderId: second, resourceId: readingIds[1]!, userId: owner },
     ]);
-    await folderModel.removeFolderReadings(other, first);
+    await folderModel.removeFolderReadings(other, first, []);
     expect(await db.select().from(folderReadings)).toHaveLength(3);
-    await folderModel.removeFolderReadings(owner, first);
-    await folderModel.removeReadingFolders(owner, readingIds[0]!);
+    await folderModel.removeFolderReadings(owner, first, []);
+    await folderModel.removeReadingFolders(owner, readingIds[0]!, []);
     expect(await db.select().from(folderReadings)).toEqual([{ folderId: second, resourceId: readingIds[1], userId: owner }]);
     expect(await db.select().from(readerResources)).toHaveLength(2);
   });
@@ -156,7 +156,9 @@ describe("folderModel", () => {
     const [foreignReading] = await db.insert(readerResources).values({ userId: other, title: "Private", sourceType: "pdf" }).returning();
     const membership = { folderId: id, resourceId: readingIds[0]!, userId: owner };
     await folderModel.addMemberships([membership]);
-    await expect(folderModel.addMemberships([membership])).rejects.toMatchObject({ cause: { code: "23505" } });
+    await folderModel.addMemberships([membership]);
+    expect(await db.select().from(folderReadings)).toHaveLength(1);
+    await expect(db.insert(folderReadings).values(membership)).rejects.toMatchObject({ cause: { code: "23505" } });
     await expect(folderModel.addMemberships([{ ...membership, folderId: foreign }])).rejects.toMatchObject({ cause: { code: "23503" } });
     await expect(folderModel.addMemberships([{ ...membership, resourceId: foreignReading!.id }])).rejects.toMatchObject({ cause: { code: "23503" } });
   });

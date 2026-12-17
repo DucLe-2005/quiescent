@@ -19,6 +19,7 @@ vi.mock("../src/service/auth.service", () => ({
   login: vi.fn(),
   signUp: vi.fn(),
 }));
+vi.mock("../src/service/folders.service", () => ({ folderService: { list: async () => [] } }));
 vi.mock("../src/service/library.service", () => ({ listLibraryItems: vi.fn() }));
 vi.mock("../src/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 

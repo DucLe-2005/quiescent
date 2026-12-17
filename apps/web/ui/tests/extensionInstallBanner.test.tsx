@@ -49,7 +49,7 @@ describe("useExtensionPresence", () => {
 describe("ExtensionInstallBanner", () => {
   it("links to the Chrome Web Store in a new tab", () => {
     render(<ExtensionInstallBanner />);
-    expect(screen.getByRole("heading", { name: "Install the extension to start saving" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Save articles from Chrome" })).toBeTruthy();
     const link = screen.getByRole("link", { name: /Add to Chrome/ });
     expect(link.getAttribute("href")).toBe("https://chromewebstore.google.com/search/Quiescent");
     expect(link.getAttribute("target")).toBe("_blank");

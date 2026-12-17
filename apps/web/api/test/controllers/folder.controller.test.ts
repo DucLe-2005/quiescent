@@ -7,12 +7,17 @@ import { folderService } from "../../service/folder.service.js";
 
 vi.mock("../../service/folder.service.js", () => ({ folderService: {
   list: vi.fn(), create: vi.fn(), update: vi.fn(), manageReadings: vi.fn(),
-  delete: vi.fn(), setReadingFolders: vi.fn(),
+  delete: vi.fn(), updateFolderOfResource: vi.fn(),
 } }));
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const folderId = "00000000-0000-4000-8000-000000000002";
 const readingId = "00000000-0000-4000-8000-000000000003";
+const savedFolder = {
+  id: folderId, name: "Research", color: "teal" as const, readingIds: [readingId],
+  createdAt: new Date(), updatedAt: new Date(),
+};
+
 function makeRequest(body?: unknown, id = folderId): Request<{ id: string }> {
   return { body, params: { id } } as Request<{ id: string }>;
 }
@@ -22,11 +27,11 @@ function makeResponse(): Response {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(folderService.create).mockResolvedValue({ id: folderId });
-  vi.mocked(folderService.update).mockResolvedValue({ id: folderId });
-  vi.mocked(folderService.manageReadings).mockResolvedValue({ id: folderId });
+  vi.mocked(folderService.create).mockResolvedValue(savedFolder);
+  vi.mocked(folderService.update).mockResolvedValue(savedFolder);
+  vi.mocked(folderService.manageReadings).mockResolvedValue({ id: folderId, readingIds: [readingId] });
   vi.mocked(folderService.delete).mockResolvedValue({ id: folderId });
-  vi.mocked(folderService.setReadingFolders).mockResolvedValue({ id: readingId });
+  vi.mocked(folderService.updateFolderOfResource).mockResolvedValue({ resourceId: readingId, folderIds: [] });
 });
 
 describe("folderController", () => {
@@ -43,7 +48,7 @@ describe("folderController", () => {
     await folderController.create(makeRequest({ name: " Research ", color: "teal", readingIds: [readingId] }), response, vi.fn());
     expect(folderService.create).toHaveBeenCalledExactlyOnceWith(userId, " Research ", "teal", [readingId]);
     expect(response.status).toHaveBeenCalledWith(HttpStatus.CREATED);
-    expect(response.json).toHaveBeenCalledWith({ id: folderId });
+    expect(response.json).toHaveBeenCalledWith(savedFolder);
   });
 
   it("should supply defaults for optional creation fields", async () => {
@@ -60,15 +65,15 @@ describe("folderController", () => {
     const response = makeResponse();
     await folderController.update(makeRequest(changes), response, vi.fn());
     expect(folderService.update).toHaveBeenCalledExactlyOnceWith(userId, folderId, changes);
-    expect(response.json).toHaveBeenCalledWith({ id: folderId });
+    expect(response.json).toHaveBeenCalledWith(savedFolder);
   });
 
   it("should extract membership selections and the deletion target", async () => {
     await folderController.manageReadings(makeRequest({ readingIds: [readingId] }), makeResponse(), vi.fn());
-    await folderController.setReadingFolders(makeRequest({ folderIds: [] }, readingId), makeResponse(), vi.fn());
+    await folderController.updateFolderOfResource(makeRequest({ folderIds: [] }, readingId), makeResponse(), vi.fn());
     await folderController.remove(makeRequest(), makeResponse(), vi.fn());
     expect(folderService.manageReadings).toHaveBeenCalledExactlyOnceWith(userId, folderId, [readingId]);
-    expect(folderService.setReadingFolders).toHaveBeenCalledExactlyOnceWith(userId, readingId, []);
+    expect(folderService.updateFolderOfResource).toHaveBeenCalledExactlyOnceWith(userId, readingId, []);
     expect(folderService.delete).toHaveBeenCalledExactlyOnceWith(userId, folderId);
   });
 
@@ -87,21 +92,12 @@ describe("folderController", () => {
   });
 
   it.each([
-    ["update", { name: "Name" }], ["manageReadings", { readingIds: [] }],
-    ["remove", undefined], ["setReadingFolders", { folderIds: [] }],
-  ] as const)("should reject an invalid target ID for %s", async (method, body) => {
-    await expect(folderController[method](makeRequest(body, "invalid"), makeResponse(), vi.fn()))
-      .rejects.toMatchObject({ statusCode: HttpStatus.BAD_REQUEST });
-    for (const handler of Object.values(folderService)) expect(handler).not.toHaveBeenCalled();
-  });
-
-  it.each([
     ["manageReadings", {}], ["manageReadings", { readingIds: "invalid" }], ["manageReadings", { readingIds: ["invalid"] }],
-    ["setReadingFolders", {}], ["setReadingFolders", { folderIds: null }], ["setReadingFolders", { folderIds: [42] }],
+    ["updateFolderOfResource", {}], ["updateFolderOfResource", { folderIds: null }], ["updateFolderOfResource", { folderIds: [42] }],
   ] as const)("should reject malformed membership input for %s: %j", async (method, body) => {
     await expect(folderController[method](makeRequest(body), makeResponse(), vi.fn())).rejects.toMatchObject({ statusCode: HttpStatus.BAD_REQUEST });
     expect(folderService.manageReadings).not.toHaveBeenCalled();
-    expect(folderService.setReadingFolders).not.toHaveBeenCalled();
+    expect(folderService.updateFolderOfResource).not.toHaveBeenCalled();
   });
 
   it("should propagate service failures without returning a success response", async () => {

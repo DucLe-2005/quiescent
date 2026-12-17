@@ -10,15 +10,23 @@ export interface FolderChanges {
   color?: FolderColor;
 }
 
-function normalizeName(name: string) {
-  const trimmed = name.trim();
-  if ([...trimmed].length < 1 || [...trimmed].length > 40) {
+type SavedFolder = {
+  id: string;
+  name: string;
+  color: FolderColor;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+function normalizeAndValidateFolderName(name: string) {
+  const trimmed = name.trim().normalize("NFC");
+  if ([...trimmed].length < 1 || [...trimmed].length > 40 || trimmed.includes("\0")) {
     throw new AppError(HttpStatus.BAD_REQUEST, "Folder names must contain 1–40 characters");
   }
   return trimmed;
 }
 
-function normalizeSelection(ids: string[]) {
+function deduplicateAndValidateIdCount(ids: string[]) {
   const unique = [...new Set(ids)];
   if (unique.length > 20) {
     throw new AppError(HttpStatus.CONFLICT, "The limit is 20 folders per account and 20 readings per folder");
@@ -30,8 +38,8 @@ export const folderService = {
   list: folderModel.list,
 
   async create(userId: string, name: string, color?: FolderColor, readingIds: string[] = []) {
-    const normalizedName = normalizeName(name);
-    const selected = normalizeSelection(readingIds);
+    const normalizedName = normalizeAndValidateFolderName(name);
+    const selected = deduplicateAndValidateIdCount(readingIds);
     const assignedColor = color ?? folderColors[Math.floor(Math.random() * folderColors.length)]!;
     const pool = new Pool({ connectionString: getDatabaseUrl() });
     try {
@@ -45,13 +53,13 @@ export const folderService = {
         const readings = await transaction.execute<{ id: string }>(folderModel.findReadings(userId, selected));
         if (readings.rows.length !== selected.length) throw new AppError(HttpStatus.NOT_FOUND, "Folder or reading not found");
 
-        const created = await transaction.execute<{ id: string }>(folderModel.create(userId, normalizedName, assignedColor));
+        const created = await transaction.execute<SavedFolder>(folderModel.create(userId, normalizedName, assignedColor));
         const folder = created.rows[0];
         if (!folder) throw new Error("Folder insert did not return a record");
         if (selected.length) await transaction.execute(folderModel.addMemberships(
           selected.map((resourceId) => ({ folderId: folder.id, resourceId, userId })),
         ));
-        return folder;
+        return { ...folder, readingIds: selected };
       });
     } finally {
       await pool.end();
@@ -59,7 +67,7 @@ export const folderService = {
   },
 
   async update(userId: string, folderId: string, changes: FolderChanges) {
-    const name = changes.name === undefined ? undefined : normalizeName(changes.name);
+    const name = changes.name === undefined ? undefined : normalizeAndValidateFolderName(changes.name);
     const pool = new Pool({ connectionString: getDatabaseUrl() });
     try {
       return await drizzle({ client: pool }).transaction(async (transaction) => {
@@ -70,7 +78,7 @@ export const folderService = {
           const matching = await transaction.execute<{ id: string }>(folderModel.findByName(userId, name, folderId));
           if (matching.rows.length) throw new AppError(HttpStatus.CONFLICT, "A folder with this name already exists");
         }
-        const updated = await transaction.execute<{ id: string }>(folderModel.update(userId, folderId, {
+        const updated = await transaction.execute<SavedFolder & { readingIds: string[] }>(folderModel.update(userId, folderId, {
           ...changes, ...(name !== undefined && { name }),
         }));
         const folder = updated.rows[0];
@@ -83,7 +91,7 @@ export const folderService = {
   },
 
   async manageReadings(userId: string, folderId: string, readingIds: string[]) {
-    const selected = normalizeSelection(readingIds);
+    const selected = deduplicateAndValidateIdCount(readingIds);
     const pool = new Pool({ connectionString: getDatabaseUrl() });
     try {
       return await drizzle({ client: pool }).transaction(async (transaction) => {
@@ -93,11 +101,11 @@ export const folderService = {
         const readings = await transaction.execute<{ id: string }>(folderModel.findReadings(userId, selected));
         if (readings.rows.length !== selected.length) throw new AppError(HttpStatus.NOT_FOUND, "Folder or reading not found");
 
-        await transaction.execute(folderModel.removeFolderReadings(userId, folderId));
+        await transaction.execute(folderModel.removeFolderReadings(userId, folderId, selected));
         if (selected.length) await transaction.execute(folderModel.addMemberships(
           selected.map((resourceId) => ({ folderId, resourceId, userId })),
         ));
-        return { id: folderId };
+        return { id: folderId, readingIds: selected };
       });
     } finally {
       await pool.end();
@@ -120,8 +128,8 @@ export const folderService = {
     }
   },
 
-  async setReadingFolders(userId: string, readingId: string, folderIds: string[]) {
-    const selected = normalizeSelection(folderIds);
+  async updateFolderOfResource(userId: string, readingId: string, folderIds: string[]) {
+    const selected = deduplicateAndValidateIdCount(folderIds);
     const pool = new Pool({ connectionString: getDatabaseUrl() });
     try {
       return await drizzle({ client: pool }).transaction(async (transaction) => {
@@ -137,11 +145,11 @@ export const folderService = {
           throw new AppError(HttpStatus.CONFLICT, "Each folder can contain up to 20 readings");
         }
 
-        await transaction.execute(folderModel.removeReadingFolders(userId, readingId));
+        await transaction.execute(folderModel.removeReadingFolders(userId, readingId, selected));
         if (selected.length) await transaction.execute(folderModel.addMemberships(
           selected.map((folderId) => ({ folderId, resourceId: readingId, userId })),
         ));
-        return { id: readingId };
+        return { resourceId: readingId, folderIds: selected };
       });
     } finally {
       await pool.end();

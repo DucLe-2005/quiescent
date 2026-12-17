@@ -8,7 +8,7 @@ import { createAccessToken } from "../../utils/token.utils.js";
 
 const { controller } = vi.hoisted(() => ({ controller: {
   list: vi.fn<RequestHandler>(), create: vi.fn<RequestHandler>(), update: vi.fn<RequestHandler>(),
-  manageReadings: vi.fn<RequestHandler>(), remove: vi.fn<RequestHandler>(), setReadingFolders: vi.fn<RequestHandler>(),
+  manageReadings: vi.fn<RequestHandler>(), remove: vi.fn<RequestHandler>(), updateFolderOfResource: vi.fn<RequestHandler>(),
 } }));
 vi.mock("../../controller/folder.controller.js", () => ({ folderController: controller }));
 
@@ -21,7 +21,7 @@ const routes = [
   ["patch", `/library/folders/${folderId}`, "update", { name: "Renamed" }, 200],
   ["put", `/library/folders/${folderId}/readings`, "manageReadings", { readingIds: [readingId] }, 200],
   ["delete", `/library/folders/${folderId}`, "remove", undefined, 200],
-  ["put", `/library/readings/${readingId}/folders`, "setReadingFolders", { folderIds: [folderId] }, 200],
+  ["put", `/library/readings/${readingId}/folders`, "updateFolderOfResource", { folderIds: [folderId] }, 200],
 ] as const;
 let token: string;
 
@@ -42,7 +42,7 @@ describe("folder routes", () => {
     const [req, res] = controller[handler].mock.calls[0]!;
     expect(req.body).toEqual(body);
     expect(res.locals.userId).toBe(userId);
-    if (handler === "setReadingFolders") expect(req.params.id).toBe(readingId);
+    if (handler === "updateFolderOfResource") expect(req.params.id).toBe(readingId);
     else if (handler !== "list" && handler !== "create") expect(req.params.id).toBe(folderId);
     for (const [name, mock] of Object.entries(controller)) {
       if (name !== handler) expect(mock).not.toHaveBeenCalled();
@@ -57,6 +57,13 @@ describe("folder routes", () => {
   it.each(routes)("should reject invalid authentication for %s %s", async (method, path, _handler, body) => {
     await request(createApp())[method](path).set("Authorization", "Bearer invalid-token").send(body).expect(HttpStatus.UNAUTHORIZED);
     for (const handler of Object.values(controller)) expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid URL IDs before dispatching a folder handler", async () => {
+    await request(createApp()).delete("/library/folders/invalid").auth(token, { type: "bearer" }).expect(400);
+    await request(createApp()).put("/library/readings/invalid/folders").auth(token, { type: "bearer" }).expect(400);
+    expect(controller.remove).not.toHaveBeenCalled();
+    expect(controller.updateFolderOfResource).not.toHaveBeenCalled();
   });
 
   it("should reject malformed JSON before dispatching the controller", async () => {

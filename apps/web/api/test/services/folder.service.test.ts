@@ -69,7 +69,7 @@ describe("folderService", () => {
   });
 
   it("should trim names and deduplicate initial memberships in a service-owned transaction", async () => {
-    await expect(folderService.create(userId, "  Research  ", "teal", [readingId, readingId])).resolves.toEqual({ id: folderId });
+    await expect(folderService.create(userId, "  Research  ", "teal", [readingId, readingId])).resolves.toEqual({ id: folderId, readingIds: [readingId] });
     expect(mocks.model.create).toHaveBeenCalledExactlyOnceWith(userId, "Research", "teal");
     expect(mocks.model.findReadings).toHaveBeenCalledWith(userId, [readingId]);
     expect(mocks.model.addMemberships).toHaveBeenCalledExactlyOnceWith([{ folderId, resourceId: readingId, userId }]);
@@ -97,7 +97,7 @@ describe("folderService", () => {
     expect(mocks.model.create).not.toHaveBeenCalled();
   });
 
-  it.each(["create", "manageReadings", "setReadingFolders"] as const)("should reject oversized selections before starting %s", async (operation) => {
+  it.each(["create", "manageReadings", "updateFolderOfResource"] as const)("should reject oversized selections before starting %s", async (operation) => {
     const ids = Array.from({ length: 21 }, (_, index) => `reading-${index}`);
     const pending = operation === "create" ? folderService.create(userId, "Name", "harbor", ids)
       : folderService[operation](userId, operation === "manageReadings" ? folderId : readingId, ids);
@@ -161,15 +161,15 @@ describe("folderService", () => {
   });
 
   it("should replace a folder's readings with the deduplicated selection", async () => {
-    await expect(folderService.manageReadings(userId, folderId, [readingId, readingId])).resolves.toEqual({ id: folderId });
-    expect(mocks.model.removeFolderReadings).toHaveBeenCalledExactlyOnceWith(userId, folderId);
+    await expect(folderService.manageReadings(userId, folderId, [readingId, readingId])).resolves.toEqual({ id: folderId, readingIds: [readingId] });
+    expect(mocks.model.removeFolderReadings).toHaveBeenCalledExactlyOnceWith(userId, folderId, [readingId]);
     expect(mocks.model.addMemberships).toHaveBeenCalledExactlyOnceWith([{ folderId, resourceId: readingId, userId }]);
   });
 
   it("should empty a folder without attempting an empty insert", async () => {
     result("findReadings", []);
     await folderService.manageReadings(userId, folderId, []);
-    expect(mocks.model.removeFolderReadings).toHaveBeenCalledWith(userId, folderId);
+    expect(mocks.model.removeFolderReadings).toHaveBeenCalledWith(userId, folderId, []);
     expect(mocks.model.addMemberships).not.toHaveBeenCalled();
   });
 
@@ -182,7 +182,7 @@ describe("folderService", () => {
   it("should file a reading in multiple folders and check capacity excluding that reading", async () => {
     result("findFolders", [{ id: folderId }, { id: secondFolderId }]);
     result("countOtherReadings", [{ total: 19 }]);
-    await expect(folderService.setReadingFolders(userId, readingId, [folderId, secondFolderId, folderId])).resolves.toEqual({ id: readingId });
+    await expect(folderService.updateFolderOfResource(userId, readingId, [folderId, secondFolderId, folderId])).resolves.toEqual({ resourceId: readingId, folderIds: [folderId, secondFolderId] });
     expect(mocks.model.countOtherReadings).toHaveBeenCalledWith(userId, [folderId, secondFolderId], readingId);
     expect(mocks.model.addMemberships).toHaveBeenCalledWith([
       { folderId, resourceId: readingId, userId }, { folderId: secondFolderId, resourceId: readingId, userId },
@@ -191,21 +191,21 @@ describe("folderService", () => {
 
   it("should reject a full destination before removing the current memberships", async () => {
     result("countOtherReadings", [{ total: 20 }]);
-    await expect(folderService.setReadingFolders(userId, readingId, [folderId])).rejects.toMatchObject({ statusCode: HttpStatus.CONFLICT });
+    await expect(folderService.updateFolderOfResource(userId, readingId, [folderId])).rejects.toMatchObject({ statusCode: HttpStatus.CONFLICT });
     expect(mocks.model.removeReadingFolders).not.toHaveBeenCalled();
     expect(mocks.model.addMemberships).not.toHaveBeenCalled();
   });
 
   it.each(["findReadings", "findFolders"] as const)("should reject an unowned selection from %s before filing", async (query) => {
     result(query, []);
-    await expect(folderService.setReadingFolders(userId, readingId, [folderId])).rejects.toMatchObject({ statusCode: HttpStatus.NOT_FOUND });
+    await expect(folderService.updateFolderOfResource(userId, readingId, [folderId])).rejects.toMatchObject({ statusCode: HttpStatus.NOT_FOUND });
     expect(mocks.model.removeReadingFolders).not.toHaveBeenCalled();
   });
 
   it("should unfile a reading without inserting memberships", async () => {
     result("findFolders", []);
-    await folderService.setReadingFolders(userId, readingId, []);
-    expect(mocks.model.removeReadingFolders).toHaveBeenCalledWith(userId, readingId);
+    await folderService.updateFolderOfResource(userId, readingId, []);
+    expect(mocks.model.removeReadingFolders).toHaveBeenCalledWith(userId, readingId, []);
     expect(mocks.model.addMemberships).not.toHaveBeenCalled();
   });
 
@@ -222,7 +222,7 @@ describe("folderService", () => {
     expect(mocks.model.delete).not.toHaveBeenCalled();
   });
 
-  it.each(["create", "update", "manageReadings", "delete", "setReadingFolders"] as const)("should propagate transaction errors and close the connection for %s", async (operation) => {
+  it.each(["create", "update", "manageReadings", "delete", "updateFolderOfResource"] as const)("should propagate transaction errors and close the connection for %s", async (operation) => {
     const error = new Error("Database unavailable");
     mocks.execute.mockRejectedValueOnce(error);
     const pending = operation === "create" ? folderService.create(userId, "Name", "teal", [readingId])

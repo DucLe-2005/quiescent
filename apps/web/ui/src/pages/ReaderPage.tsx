@@ -1,8 +1,9 @@
-import { ArrowLeft, Check, Maximize, Minimize, PanelRightOpen, X } from "lucide-react";
+import { ArrowLeft, CircleCheck, Highlighter, Maximize2, Minimize2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Link, useBlocker, useOutletContext, useParams } from "react-router-dom";
 
 import { useAuth } from "@/auth/useAuth";
+import { ProgressTurtle } from "@/components/custom/ProgressTurtle";
 import { ReaderHtml } from "@/components/reader/ReaderHtml";
 import { ReaderHighlightPopover } from "@/components/reader/ReaderHighlightPopover";
 import { ReaderNotesPanel } from "@/components/reader/ReaderNotesPanel";
@@ -26,17 +27,15 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
 }) {
   const { saveError } = useReadingProgress(userId, articleId, session, finishVisitRef);
   const { annotations, loading, error, create, remove, updateNote } = useReaderAnnotations(articleId);
-  const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
-  const initialSidebarOpen = useRef(sidebarOpen);
-  const setSidebarOpenRef = useRef(setSidebarOpen);
   const [selection, setSelection] = useState<SelectedText | null>(null);
   const [selectionBounds, setSelectionBounds] = useState<SelectionBounds | null>(null);
   const [sections, setSections] = useState<ReaderSection[]>([]);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
   const [tickPositions, setTickPositions] = useState<number[]>([]);
   const [liveProgress, setLiveProgress] = useState(session.progress);
-  const [readerScrolled, setReaderScrolled] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const notesButton = useRef<HTMLButtonElement>(null);
+  const wasPanelOpen = useRef(false);
   const [focusMode, setFocusMode] = useState(false);
   const [addingNote, setAddingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
@@ -46,6 +45,11 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
   const [finished, setFinished] = useState(session.resource.status === "finished");
   const [statusError, setStatusError] = useState<string | null>(null);
   const [annotationColors, setAnnotationColors] = useState(() => readAnnotationColors(userId));
+
+  useLayoutEffect(() => {
+    if (wasPanelOpen.current && !panelOpen) notesButton.current?.focus({ preventScroll: true });
+    wasPanelOpen.current = panelOpen;
+  }, [panelOpen]);
 
   function changeAnnotationColor(action: AnnotationAction, color: string) {
     const next = { ...annotationColors, [action]: color };
@@ -65,16 +69,6 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
   }
 
   const onSectionsChange = useCallback((nextSections: ReaderSection[]) => setSections(nextSections), []);
-
-  useEffect(() => {
-    setSidebarOpenRef.current = setSidebarOpen;
-  }, [setSidebarOpen]);
-
-  useEffect(() => {
-    const wasOpen = initialSidebarOpen.current;
-    setSidebarOpenRef.current(false);
-    return () => setSidebarOpenRef.current(wasOpen);
-  }, []);
 
   const onOpenAnnotation = useCallback((id: string, bounds: SelectionBounds) => {
     setAnnotationPopover({ id, bounds });
@@ -98,7 +92,6 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
   const refreshReadingUI = useCallback(() => {
     const documentHeight = Math.max(1, document.documentElement.scrollHeight);
     const scrollableHeight = documentHeight - window.innerHeight;
-    setReaderScrolled(window.scrollY > 40);
     setLiveProgress(scrollableHeight > 0
       ? Math.min(100, Math.round(window.scrollY / scrollableHeight * 100))
       : 100);
@@ -168,7 +161,7 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
       window.removeEventListener("scroll", refreshReadingUI);
       window.removeEventListener("resize", refreshReadingUI);
     };
-  }, [refreshReadingUI]);
+  }, [refreshReadingUI, panelOpen, focusMode]);
 
   useEffect(() => {
     document.body.classList.toggle("reader-focus-mode", focusMode);
@@ -301,7 +294,6 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
     }
   }
 
-  const currentSection = activeSectionIndex === 0 ? "Introduction" : sections[activeSectionIndex - 1]?.title ?? "Introduction";
   const sectionNumber = activeSectionIndex + 1;
   const sectionCount = sections.length + 1;
   const openAnnotation = annotationPopover
@@ -318,33 +310,27 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
           <div className="reader-progress-row">
             <div className="reader-progress-track" role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={liveProgress}>
               <div className="reader-progress-fill" style={{ width: `${liveProgress}%` }} />
-              <span className="reader-progress-marker" style={{ left: `${liveProgress}%` }} aria-hidden="true">
-                <svg viewBox="0 0 20 14">
-                  <circle cx="3" cy="7.5" r="2.4" fill="var(--reader-turtle-shell)" stroke="var(--q-ink)" strokeWidth="1.1" />
-                  <circle cx="2.6" cy="7.3" r=".75" fill="var(--q-ink)" stroke="none" />
-                  <path d="M5.6 10.5A6.4 7 0 0 1 18.4 10.5Z" fill="var(--reader-turtle-shell)" stroke="var(--q-ink)" strokeWidth="1.2" />
-                  <path d="m12 5.6 1.9 1.1v2.2L12 10l-1.9-1.1V6.7z" fill="none" stroke="var(--q-ink)" strokeWidth="1" />
-                  <rect x="5" y="10" width="14" height="2.8" rx="1.4" fill="var(--reader-turtle-belly)" stroke="var(--q-ink)" strokeWidth="1" />
-                </svg>
-              </span>
+              <ProgressTurtle progress={liveProgress} />
             </div>
             <span className="reader-progress-percent">{liveProgress}%</span>
           </div>
-          <div className={`reader-toolbar ${readerScrolled ? "reader-toolbar-scrolled" : ""}`}>
+          <div className="reader-toolbar">
             <Link to="/library?status=in_progress" aria-label="Exit reading" title="Exit reading" className="reader-exit">
               <X aria-hidden="true" />
             </Link>
-            <div className="reader-toolbar-title">
-              <p className="truncate text-sm font-semibold">{session.resource.title}</p>
-              <p className="truncate text-xs text-library-muted-foreground">{currentSection}</p>
-            </div>
-            <Button className="reader-finish-button" type="button" size="sm" variant={finished ? "secondary" : "ghost"} aria-pressed={finished} onClick={() => void toggleFinished()}>
-              <Check aria-hidden="true" /> {finished ? "Finished" : "Mark as finished"}
+            <p className="reader-toolbar-title truncate" title={session.resource.title}>{session.resource.title}</p>
+            <Button className="reader-finish-button" type="button" size="sm" variant="ghost"
+              aria-pressed={finished} onClick={() => void toggleFinished()}>
+              <CircleCheck aria-hidden="true" className="size-4" />
+              <span>{finished ? "Finished" : "Mark as finished"}</span>
             </Button>
-            <Button className={`reader-fullscreen-button ${focusMode ? "reader-fullscreen-button-active" : ""}`} type="button" size="icon-sm" variant="ghost" aria-label={focusMode ? "Exit full screen" : "Full screen"} aria-pressed={focusMode} onClick={() => void toggleFocusMode()}>
-              {focusMode ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+            <Button className="reader-fullscreen-button" type="button" size="icon-lg" variant="ghost"
+              aria-label={focusMode ? "Exit full screen" : "Full screen"} aria-pressed={focusMode}
+              onClick={() => void toggleFocusMode()}>
+              {focusMode ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
             </Button>
           </div>
+          {!panelOpen && error && <p role="alert" className="pb-2 text-sm text-destructive">{error}</p>}
           {statusError && <p role="alert" className="pb-2 text-sm text-destructive">{statusError}</p>}
           {saveError === "retry" && <p role="alert" className="w-full text-sm">Couldn’t save your position yet. Keep this article open and scroll to try again.</p>}
           {saveError === "conflict" && <p role="alert" className="w-full text-sm">Your saved position changed. Reopen this article from the Library.</p>}
@@ -390,12 +376,13 @@ function SavedArticle({ userId, articleId, session, finishVisitRef }: {
           type="button"
           size="icon-lg"
           variant="outline"
-          className="reader-highlights-fab fixed right-5 top-1/2 z-20 rounded-full bg-library-background shadow-lg"
-          aria-label={`Your highlights: ${annotations.length}`}
+          ref={notesButton}
+          className="reader-highlights-fab fixed z-20 rounded-full"
+          aria-label="Open highlights and notes"
+          title="Highlights and notes (H)"
           onClick={() => setPanelOpen(true)}
         >
-          <PanelRightOpen aria-hidden="true" />
-          <span className="reader-highlights-badge absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-library-foreground text-xs text-library-background">{annotations.length}</span>
+          <Highlighter className="size-5" aria-hidden="true" />
         </Button>
       )}
       {!panelOpen && sections.map((section, index) => (
@@ -494,6 +481,20 @@ function ReaderArticle({ userId, articleId }: { userId: string; articleId: strin
 }
 
 export default function ReaderPage() {
+  const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
+  const initialSidebarOpen = useRef(sidebarOpen);
+  const setSidebarOpenRef = useRef(setSidebarOpen);
+
+  useLayoutEffect(() => {
+    setSidebarOpenRef.current = setSidebarOpen;
+  }, [setSidebarOpen]);
+
+  useLayoutEffect(() => {
+    const wasOpen = initialSidebarOpen.current;
+    setSidebarOpenRef.current(false);
+    return () => setSidebarOpenRef.current(wasOpen);
+  }, []);
+
   const { articleId } = useParams<"articleId">();
   const { user } = useAuth();
   return user && articleId ? <ReaderArticle key={JSON.stringify([user.id, articleId])} userId={user.id} articleId={articleId} /> : null;
