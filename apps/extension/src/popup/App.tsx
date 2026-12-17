@@ -1,14 +1,8 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ReadingProgressResponse, ReadingProgressUpdate } from "../types/readingProgress";
 import { previewFromTab, type ArticlePreview } from "./article";
 import type { ArticleContentResponse, ReaderableResponse } from "../types/article";
 import "./styles.css";
-
-type ProgressState =
-  | { status: "loading" }
-  | { status: "tracking"; progress: number }
-  | { status: "unavailable" };
 
 type PageState = "loading" | "ready" | "not-article" | "unsupported" | "unavailable";
 type SessionState = "loading" | "signed-out" | "signed-in";
@@ -60,10 +54,8 @@ function App() {
   const [pageKey, setPageKey] = useState<string | null>(null);
   const [resourceId, setResourceId] = useState<string | null>(null);
   const [checkedPageKey, setCheckedPageKey] = useState<string | null>(null);
-  const [progressState, setProgressState] = useState<ProgressState>({ status: "loading" });
   const savingArticleUrl = useRef<string | null>(null);
   const completedSaves = useRef(new Map<string, "saved" | "already-saved">());
-  const progressTarget = useRef<{ tabId: number; url: string } | null>(null);
   const articleTabId = useRef<number | null>(null);
   const currentPageKey = useRef<string | null>(null);
   const requestVersion = useRef(0);
@@ -71,31 +63,6 @@ function App() {
 
   const libraryUrl = `${webOrigin}/library`;
   const readerUrl = resourceId ? `${webOrigin}/library/read/${resourceId}` : libraryUrl;
-
-  const updateReadingProgress = useCallback(async (tab: chrome.tabs.Tab | undefined) => {
-    if (tab?.id === undefined || !tab.url || !/^(https?|file):/.test(tab.url)) {
-      progressTarget.current = null;
-      setProgressState({ status: "unavailable" });
-      return;
-    }
-
-    const target = { tabId: tab.id, url: tab.url };
-    if (progressTarget.current?.tabId === target.tabId && progressTarget.current.url === target.url) return;
-    progressTarget.current = target;
-    setProgressState({ status: "loading" });
-
-    try {
-      const response: ReadingProgressResponse | undefined = await chrome.tabs.sendMessage(
-        target.tabId, { type: "START_READING_PROGRESS" }, { frameId: 0 },
-      );
-      if (!response?.ok || !Number.isFinite(response.progress)) throw new Error("Progress unavailable");
-      if (progressTarget.current === target) {
-        setProgressState({ status: "tracking", progress: response.progress });
-      }
-    } catch {
-      if (progressTarget.current === target) setProgressState({ status: "unavailable" });
-    }
-  }, []);
 
   const updatePage = useCallback(async () => {
     const queryVersion = ++pageQueryVersion.current;
@@ -120,7 +87,6 @@ function App() {
       setArticle(preview);
       setSaveState(savingArticleUrl.current ? "saving" : preview ? completedSaves.current.get(preview.url) ?? "ready" : "ready");
       setPageState(!preview ? "unsupported" : readerable ? "ready" : "not-article");
-      void updateReadingProgress(tab);
     } catch {
       if (queryVersion !== pageQueryVersion.current) return;
       currentPageKey.current = null;
@@ -130,9 +96,8 @@ function App() {
       setArticle(null);
       articleTabId.current = null;
       setPageState("unavailable");
-      void updateReadingProgress(undefined);
     }
-  }, [updateReadingProgress]);
+  }, []);
   useEffect(() => {
     let active = true;
     void chrome.runtime.sendMessage({ type: "AUTH_STATUS" }).then((reply: { ok: boolean; result?: { authenticated: boolean } }) => {
@@ -142,9 +107,7 @@ function App() {
       if (active) return updatePage();
     });
     const onTabChange = () => {
-      progressTarget.current = null;
       setPageState("loading");
-      setProgressState({ status: "loading" });
       void updatePage();
     };
 
@@ -162,7 +125,6 @@ function App() {
     return () => {
       active = false;
       pageQueryVersion.current += 1;
-      progressTarget.current = null;
       chrome.tabs.onActivated.removeListener(onTabChange);
       chrome.tabs.onUpdated.removeListener(onTabUpdated);
     };
@@ -248,60 +210,7 @@ function App() {
       }
     }
   };
-  useEffect(() => {
-    const listener = (message: ReadingProgressUpdate, sender: chrome.runtime.MessageSender) => {
-      const target = progressTarget.current;
-      if (message.type === "READING_PROGRESS_UPDATE" && target && sender.tab?.id === target.tabId &&
-        sender.frameId === 0 && message.url === target.url && Number.isFinite(message.progress)) {
-        setProgressState({ status: "tracking", progress: message.progress });
-      }
-    };
-    chrome.runtime.onMessage.addListener(listener);
-    return () => chrome.runtime.onMessage.removeListener(listener);
-  }, []);
-
   const savePending = sessionState === "loading" || isChecking || saveState === "saving";
-
-  const readingProgress = (
-    <div className="reading-progress" aria-busy={progressState.status === "loading"}>
-      <div className="progress-value">
-        <span id="popup-progress-label">Reading progress</span>
-        {progressState.status === "tracking" ? (
-          <strong>{progressState.progress}%</strong>
-        ) : (
-          <span className="progress-status" role="status">
-            {progressState.status === "loading" ? "Checking…" : "Unavailable"}
-          </span>
-        )}
-      </div>
-      <div
-        className="progress-track"
-        role={progressState.status === "tracking" ? "progressbar" : undefined}
-        aria-labelledby={progressState.status === "tracking" ? "popup-progress-label" : undefined}
-        aria-valuemin={progressState.status === "tracking" ? 0 : undefined}
-        aria-valuemax={progressState.status === "tracking" ? 100 : undefined}
-        aria-valuenow={progressState.status === "tracking" ? progressState.progress : undefined}
-      >
-        {progressState.status === "tracking" && (
-          <>
-            <span className="progress-fill" style={{ width: `${progressState.progress}%` }} />
-            <svg
-              aria-hidden="true"
-              className="progress-marker"
-              viewBox="0 0 20 14"
-              style={{ left: `${progressState.progress}%` }}
-            >
-              <circle cx="3" cy="7.5" r="2.4" fill="var(--q-celadon)" stroke="var(--q-ink)" strokeWidth="1.1" />
-              <circle cx="2.6" cy="7.3" r=".75" fill="var(--q-ink)" />
-              <path d="M5.6 10.5A6.4 7 0 0 1 18.4 10.5Z" fill="var(--q-celadon)" stroke="var(--q-ink)" strokeWidth="1.2" />
-              <path d="m12 5.6 1.9 1.1v2.2L12 10l-1.9-1.1V6.7z" fill="none" stroke="var(--q-ink)" strokeWidth="1" />
-              <rect x="5" y="10" width="14" height="2.8" rx="1.4" fill="var(--q-harbor)" stroke="var(--q-ink)" strokeWidth="1" />
-            </svg>
-          </>
-        )}
-      </div>
-    </div>
-  );
 
   return (
     <main className="popup-shell">
@@ -352,12 +261,9 @@ function App() {
                 <svg aria-hidden="true" className="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg>
                 <span>{article.source}</span>
               </p>
-              {readingProgress}
             </article>
           </>
         )}
-
-        {pageState === "unsupported" && progressState.status === "tracking" && readingProgress}
 
         {sessionState === "signed-out" ? (
           <>

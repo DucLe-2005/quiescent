@@ -8,7 +8,6 @@ const captureContent = vi.fn();
 const executeScript = vi.fn();
 const startProgress = vi.fn();
 const checkReaderable = vi.fn();
-const addRuntimeListener = vi.fn();
 const activatedListeners = new Set<() => void>();
 beforeEach(() => {
   sendMessage.mockReset();
@@ -17,7 +16,6 @@ beforeEach(() => {
   executeScript.mockReset().mockResolvedValue([]);
   startProgress.mockReset().mockResolvedValue({ ok: true, progress: 36 });
   checkReaderable.mockReset().mockResolvedValue({ ok: true, readerable: true });
-  addRuntimeListener.mockReset();
   captureContent.mockReset().mockResolvedValue({ ok: true, url: "https://example.com/story#section", content: "<article><h1>Story</h1></article>" });
   sendMessage.mockResolvedValue({ ok: true, result: { authenticated: false } });
   query.mockResolvedValue([{ id: 7, title: "Story", url: "https://example.com/story" }]);
@@ -25,7 +23,6 @@ beforeEach(() => {
     runtime: {
       id: "abcdefghijklmnopabcdefghijklmnop",
       sendMessage,
-      onMessage: { addListener: addRuntimeListener, removeListener: vi.fn() },
     },
     scripting: { executeScript },
     tabs: {
@@ -245,34 +242,10 @@ describe("popup page states", () => {
   });
 });
 
-describe("popup reading progress", () => {
-  it("shows and updates progress without requiring a click", async () => {
-    render(<App />);
-    const bar = await screen.findByRole("progressbar", { name: "Reading progress" });
-    const marker = bar.querySelector<SVGSVGElement>('svg[aria-hidden="true"]');
-    expect(bar.getAttribute("aria-valuenow")).toBe("36");
-    expect(marker?.style.left).toBe("36%");
-    expect(startProgress).toHaveBeenCalledWith(7, { type: "START_READING_PROGRESS" }, { frameId: 0 });
-
-    const listener = addRuntimeListener.mock.calls[0][0];
-    const update = { type: "READING_PROGRESS_UPDATE", url: "https://example.com/story", progress: 58 };
-    act(() => { listener(update, { tab: { id: 7 }, frameId: 2 }); });
-    expect(bar.getAttribute("aria-valuenow")).toBe("36");
-    act(() => { listener(update, { tab: { id: 7 }, frameId: 0 }); });
-    expect(bar.getAttribute("aria-valuenow")).toBe("58");
-    expect(marker?.style.left).toBe("58%");
-  });
-
-  it("ignores a late result from a tab the reader has left", async () => {
-    let finishProgress!: (response: unknown) => void;
-    startProgress.mockImplementationOnce(() => new Promise(resolve => { finishProgress = resolve; }));
-    render(<App />);
-    await waitFor(() => expect(startProgress).toHaveBeenCalledTimes(1));
-    query.mockResolvedValue([{ id: 8, title: "Second Story", url: "https://example.com/second" }]);
-    await act(async () => { activatedListeners.forEach(listener => listener()); });
-
-    const bar = await screen.findByRole("progressbar", { name: "Reading progress" });
-    await act(async () => { finishProgress({ ok: true, progress: 90 }); });
-    expect(bar.getAttribute("aria-valuenow")).toBe("36");
-  });
+it("shows the article without a reading progress bar or tracking request", async () => {
+  render(<App />);
+  await screen.findByRole("heading", { name: "Story" });
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByText("Reading progress")).toBeNull();
+  expect(startProgress).not.toHaveBeenCalled();
 });
