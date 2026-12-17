@@ -28,7 +28,7 @@ All endpoints require bearer-token authentication:
 | DELETE | `/library/folders/:id` | — |
 | PUT | `/library/readings/:id/folders` | `{ folderIds }` |
 
-Both PUT endpoints replace the complete selection. Validation and saving happen in the same transaction. Folder data reloads after saves and when the window regains focus.
+Both PUT endpoints replace the complete selection. Validation and saving happen in the same transaction. Each write removes deselected memberships and skips existing pairs on insert. POST and PATCH return the saved folder. The two PUT responses contain only the edited selection (`{ id, readingIds }` or `{ resourceId, folderIds }`), and DELETE returns `{ id }`. The shared library state applies these responses locally and refreshes on navigation, focus, and reconnect.
 
 Generate database changes from the schemas using the project's Drizzle workflow. This source reimplementation does not change the connected database or its applied migration history. A database using the previous `reading_folder_memberships` table must have its saved memberships preserved when applying the generated schema change; do not accept a drop-and-recreate operation that would lose them.
 

@@ -1,4 +1,4 @@
-﻿import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+﻿import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { database } from "../db/client.js";
 import { folders, folderReadings, type FolderColor } from "../schema/folder.schema.js";
 import { readerResources } from "../schema/readerResource.schema.js";
@@ -6,10 +6,19 @@ import { users } from "../schema/user.schema.js";
 
 type NewFolderReading = typeof folderReadings.$inferInsert;
 
+// Raw transaction.execute results use the SQL column aliases.
+const folderFields = {
+  id: folders.id,
+  name: folders.name,
+  color: folders.color,
+  createdAt: sql<Date>`${folders.createdAt}`.as("createdAt"),
+  updatedAt: sql<Date>`${folders.updatedAt}`.as("updatedAt"),
+};
+
 export const folderModel = {
   list(userId: string) {
     return database.select({
-      id: folders.id, name: folders.name, color: folders.color, createdAt: folders.createdAt,
+      ...folderFields,
       readingIds: sql<string[]>`coalesce(json_agg(${folderReadings.resourceId}) filter (where ${folderReadings.resourceId} is not null), '[]'::json)`,
     }).from(folders).leftJoin(folderReadings, and(
       eq(folderReadings.folderId, folders.id), eq(folderReadings.userId, folders.userId),
@@ -55,12 +64,16 @@ export const folderModel = {
   },
 
   create(userId: string, name: string, color: FolderColor) {
-    return database.insert(folders).values({ userId, name, color }).returning({ id: folders.id });
+    return database.insert(folders).values({ userId, name, color }).returning(folderFields);
   },
 
   update(userId: string, folderId: string, changes: { name?: string; color?: FolderColor }) {
     return database.update(folders).set({ ...changes, updatedAt: sql`clock_timestamp()` })
-      .where(and(eq(folders.userId, userId), eq(folders.id, folderId))).returning({ id: folders.id });
+      .where(and(eq(folders.userId, userId), eq(folders.id, folderId))).returning({
+        ...folderFields,
+        readingIds: sql<string[]>`(select coalesce(json_agg(resource_id), '[]'::json)
+          from ${folderReadings} where folder_id = ${folderId})`.as("readingIds"),
+      });
   },
 
   delete(userId: string, folderId: string) {
@@ -68,17 +81,26 @@ export const folderModel = {
       .where(and(eq(folders.userId, userId), eq(folders.id, folderId))).returning({ id: folders.id });
   },
 
-  removeFolderReadings(userId: string, folderId: string) {
-    return database.delete(folderReadings)
-      .where(and(eq(folderReadings.userId, userId), eq(folderReadings.folderId, folderId)));
+  // Manage readings keeps the selected resources in this folder.
+  removeFolderReadings(userId: string, folderId: string, keepReadingIds: string[]) {
+    return database.delete(folderReadings).where(and(
+      eq(folderReadings.userId, userId),
+      eq(folderReadings.folderId, folderId),
+      keepReadingIds.length ? notInArray(folderReadings.resourceId, keepReadingIds) : undefined,
+    ));
   },
 
-  removeReadingFolders(userId: string, readingId: string) {
-    return database.delete(folderReadings)
-      .where(and(eq(folderReadings.userId, userId), eq(folderReadings.resourceId, readingId)));
+  // Move to folder keeps the selected folders for this reading.
+  removeReadingFolders(userId: string, resourceId: string, keepFolderIds: string[]) {
+    return database.delete(folderReadings).where(and(
+      eq(folderReadings.userId, userId),
+      eq(folderReadings.resourceId, resourceId),
+      keepFolderIds.length ? notInArray(folderReadings.folderId, keepFolderIds) : undefined,
+    ));
   },
 
   addMemberships(memberships: NewFolderReading[]) {
-    return database.insert(folderReadings).values(memberships);
+    return database.insert(folderReadings).values(memberships)
+      .onConflictDoNothing({ target: [folderReadings.folderId, folderReadings.resourceId] });
   },
 };

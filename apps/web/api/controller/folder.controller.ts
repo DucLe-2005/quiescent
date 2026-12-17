@@ -2,8 +2,7 @@ import type { RequestHandler } from "express";
 import { AppError, HttpStatus } from "../errors/appError.js";
 import { folderColors, type FolderColor } from "../schema/folder.schema.js";
 import { folderService } from "../service/folder.service.js";
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid } from "../utils/uuid.js";
 
 function readBody(input: unknown, allowedFields: string[]): Record<string, unknown> {
   if (!input || typeof input !== "object" || Array.isArray(input) ||
@@ -11,11 +10,6 @@ function readBody(input: unknown, allowedFields: string[]): Record<string, unkno
     throw new AppError(HttpStatus.BAD_REQUEST, "Request body contains invalid fields");
   }
   return input as Record<string, unknown>;
-}
-
-function readId(value: string) {
-  if (!uuid.test(value)) throw new AppError(HttpStatus.BAD_REQUEST, "Invalid folder or reading ID");
-  return value;
 }
 
 function readName(value: unknown) {
@@ -31,10 +25,10 @@ function readColor(value: unknown): FolderColor | undefined {
 }
 
 function readIds(value: unknown): string[] {
-  if (!Array.isArray(value) || !value.every((id): id is string => typeof id === "string" && uuid.test(id))) {
+  if (!Array.isArray(value) || !value.every(isUuid)) {
     throw new AppError(HttpStatus.BAD_REQUEST, "Select valid readings or folders");
   }
-  return value;
+  return value.map(id => id.toLowerCase());
 }
 
 const list: RequestHandler = async (_req, res) => {
@@ -50,7 +44,7 @@ const create: RequestHandler = async (req, res) => {
 
 const update: RequestHandler<{ id: string }> = async (req, res) => {
   const { name, color } = readBody(req.body, ["name", "color"]);
-  res.json(await folderService.update(res.locals.userId, readId(req.params.id), {
+  res.json(await folderService.update(res.locals.userId, req.params.id, {
     ...(name !== undefined && { name: readName(name) }),
     ...(color !== undefined && { color: readColor(color) }),
   }));
@@ -58,16 +52,16 @@ const update: RequestHandler<{ id: string }> = async (req, res) => {
 
 const manageReadings: RequestHandler<{ id: string }> = async (req, res) => {
   const { readingIds } = readBody(req.body, ["readingIds"]);
-  res.json(await folderService.manageReadings(res.locals.userId, readId(req.params.id), readIds(readingIds)));
+  res.json(await folderService.manageReadings(res.locals.userId, req.params.id, readIds(readingIds)));
 };
 
 const remove: RequestHandler<{ id: string }> = async (req, res) => {
-  res.json(await folderService.delete(res.locals.userId, readId(req.params.id)));
+  res.json(await folderService.delete(res.locals.userId, req.params.id));
 };
 
-const setReadingFolders: RequestHandler<{ id: string }> = async (req, res) => {
+const updateFolderOfResource: RequestHandler<{ id: string }> = async (req, res) => {
   const { folderIds } = readBody(req.body, ["folderIds"]);
-  res.json(await folderService.setReadingFolders(res.locals.userId, readId(req.params.id), readIds(folderIds)));
+  res.json(await folderService.updateFolderOfResource(res.locals.userId, req.params.id, readIds(folderIds)));
 };
 
-export const folderController = { list, create, update, manageReadings, remove, setReadingFolders };
+export const folderController = { list, create, update, manageReadings, remove, updateFolderOfResource };
