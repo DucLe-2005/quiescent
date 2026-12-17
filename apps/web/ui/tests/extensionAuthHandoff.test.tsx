@@ -66,7 +66,7 @@ afterEach(() => {
 describe("extension auth handoff", () => {
   it("preserves the extension ID between login and signup", async () => {
     renderAuth([loginPath]);
-    expect(await screen.findByRole("link", { name: "Create an account" }))
+    expect(await screen.findByRole("link", { name: "Create account" }))
       .toHaveAttribute("href", `/signup?extensionId=${extensionId}`);
   });
 
@@ -136,7 +136,8 @@ describe("extension auth handoff", () => {
 
     const email = await screen.findByLabelText("Email address");
     expect(connectExtension).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("checkbox"));
+    // Only sign-up asks for Privacy Policy consent before submitting
+    if (page === "signup") fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(email, { target: { value: session.user.email } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: button }));
@@ -192,7 +193,6 @@ describe("extension auth handoff", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("A little walk while we get ready…");
     const email = await screen.findByLabelText("Email address");
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(email, { target: { value: session.user.email } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));

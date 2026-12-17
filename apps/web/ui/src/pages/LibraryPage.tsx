@@ -13,54 +13,30 @@ const lanes = [
   { state: "finished", empty: "Nothing finished yet. Finished articles will appear here." },
 ] as const;
 
-const defaultFilters = { sort: "newest", type: "", source: "" };
-
 function LibraryBoard({ items, onStatusChange, onDelete }: {
   items: LibraryItem[];
   onStatusChange: (id: string, status: LibraryItem["state"], restoreFocus: boolean) => void;
   onDelete: (item: LibraryItem) => void;
 }) {
-  const [filters, setFilters] = useState(defaultFilters);
-  const sources = [...new Set(items.map((item) => item.domain))].sort((a, b) => a.localeCompare(b));
-  const source = sources.includes(filters.source) ? filters.source : "";
-  const visible = items.filter((item) =>
-    (!filters.type || item.type === filters.type) && (!source || item.domain === source)
-  ).sort((a, b) => filters.sort === "oldest"
-    ? a.createdAt.localeCompare(b.createdAt)
-    : b.createdAt.localeCompare(a.createdAt));
-  const filtered = Boolean(filters.type || source);
-  const canClearFilters = filtered || filters.sort !== defaultFilters.sort;
+  const [sort, setSort] = useState("newest");
+  const sorted = [...items].sort((a, b) => sort === "oldest"
+    ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
+    : Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   return (
     <>
       <div className="library-controls">
         <label>
           Sort
-          <select value={filters.sort} onChange={(event) => setFilters({ ...filters, sort: event.target.value })}>
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
           </select>
         </label>
-        <label>
-          Type
-          <select value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}>
-            <option value="">All types</option>
-            <option value="article">Article</option>
-            <option value="pdf">PDF</option>
-          </select>
-        </label>
-        <label>
-          Source
-          <select value={source} onChange={(event) => setFilters({ ...filters, source: event.target.value })}>
-            <option value="">All sites</option>
-            {sources.map((source) => <option key={source}>{source}</option>)}
-          </select>
-        </label>
-        {canClearFilters && <button type="button" onClick={() => setFilters(defaultFilters)}>Clear filters</button>}
       </div>
       <div className="grid items-start gap-3 @[43rem]:grid-cols-2 @[54rem]:grid-cols-3">
         {lanes.map(({ state, empty }) => {
-          const entries = visible.filter((item) => item.state === state);
+          const entries = sorted.filter((item) => item.state === state);
           return (
             <section className="library-lane" data-state={state} key={state} aria-labelledby={`library-${state}`}>
               <header>
@@ -73,7 +49,7 @@ function LibraryBoard({ items, onStatusChange, onDelete }: {
                     <li key={item.id} className="min-w-0"><LibraryCard item={item} onStatusChange={onStatusChange} onDelete={onDelete} /></li>
                   ))}
                 </ul>
-              ) : <p className="px-1 py-3 text-sm leading-5 text-library-muted-foreground">{filtered && items.length > 0 ? "No matching items." : empty}</p>}
+              ) : <p className="px-1 py-3 text-sm leading-5 text-library-muted-foreground">{empty}</p>}
             </section>
           );
         })}
