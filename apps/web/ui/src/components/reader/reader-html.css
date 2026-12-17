@@ -15,21 +15,23 @@
 .reader-html ul { list-style: disc; }
 .reader-html ol { list-style: decimal; }
 .reader-html mark[data-annotation-id] {
+  --reader-mark-color: var(--reader-highlight-color, #f5c842);
   padding-inline: 0.08em;
-  border-bottom: 2px solid var(--library-foreground);
-  background: var(--q-hl);
+  border-bottom: 2px solid var(--reader-mark-color);
+  background: color-mix(in srgb, var(--reader-mark-color) 40%, transparent);
   color: inherit;
   cursor: pointer;
   border-radius: 1px;
 }
 
-.reader-html mark[data-annotation-id]:hover,
-.reader-html mark[data-annotation-id]:focus-visible {
-  background: color-mix(in srgb, var(--q-hl) 72%, var(--library-foreground));
+.reader-html mark[data-annotation-note="true"] {
+  --reader-mark-color: var(--reader-note-color, #5fc28a);
 }
 
+.reader-html mark[data-annotation-id]:hover,
+.reader-html mark[data-annotation-id]:focus-visible,
 .reader-html mark.reader-annotation-active {
-  background: var(--q-hl-active);
+  background: color-mix(in srgb, var(--reader-mark-color) 60%, transparent);
 }
 
 .reader-html mark.reader-annotation-flash {
@@ -37,8 +39,8 @@
 }
 
 @keyframes reader-annotation-flash {
-  0%, 40% { background: #f1c94c; }
-  100% { background: var(--q-hl); }
+  0%, 40% { background: var(--reader-mark-color); }
+  100% { background: color-mix(in srgb, var(--reader-mark-color) 40%, transparent); }
 }
 
 .reader-html h2[id^="reader-section-"] {
@@ -128,7 +130,6 @@
 }
 
 .reader-page {
-  --q-hl-active: color-mix(in srgb, var(--q-hl) 74%, var(--q-ink));
   --reader-turtle-shell: var(--q-celadon);
   --reader-turtle-belly: var(--q-harbor);
   min-height: calc(100dvh - var(--workspace-header, 0px));

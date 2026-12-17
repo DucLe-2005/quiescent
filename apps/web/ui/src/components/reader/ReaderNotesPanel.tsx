@@ -75,7 +75,7 @@ export function ReaderNotesPanel({ annotations, groups, loading, error, addingNo
                   {sectionAnnotations.map((annotation) => (
                     <li key={annotation.id} className="border-b border-library-border pb-3 last:border-0">
                       <button type="button" className="block w-full text-left" onClick={() => onJump(annotation)}>
-                        <blockquote className="border-l-2 border-library-accent pl-3 text-sm text-library-muted-foreground">
+                        <blockquote className="line-clamp-2 border-l-2 border-library-accent pl-3 text-sm text-library-muted-foreground" title={annotation.quote}>
                           “{annotation.quote}”
                         </blockquote>
                       </button>
