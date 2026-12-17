@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { ExtensionInstallBanner } from "@/components/custom/ExtensionInstallBanner";
 import { LibraryCard } from "@/components/custom/LibraryCard";
 import { Button } from "@/components/ui/button";
+import { useExtensionPresence } from "@/hooks/useExtensionPresence";
 import { listLibraryItems } from "@/service/library.service";
 import { libraryStatusLabels, type LibraryItem } from "@/types/library";
 
@@ -62,6 +64,7 @@ export default function LibraryPage() {
   const [result, setResult] = useState<LibraryResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const focusTarget = useRef<string | null>(null);
+  const extension = useExtensionPresence();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,6 +109,8 @@ export default function LibraryPage() {
             Library
           </h1>
         </header>
+
+        {extension === "missing" && <ExtensionInstallBanner />}
 
         {result === null ? (
           <p role="status" className="mt-7 text-sm text-library-muted-foreground">Loading your library…</p>
