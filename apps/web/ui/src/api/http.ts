@@ -17,7 +17,8 @@ const apiBaseUrl = configuredApiUrl || (import.meta.env.DEV ? "http://localhost:
 /** Builds an absolute API URL, using localhost as the development fallback. */
 export function apiUrl(path: string): string {
   if (!apiBaseUrl) throw new Error("VITE_API_BASE_URL must be configured for production builds");
-  return new URL(path.replace(/^\//, ""), `${apiBaseUrl.replace(/\/$/, "")}/`).toString();
+  const base = apiBaseUrl === "/api" ? new URL("/api/", window.location.origin) : `${apiBaseUrl.replace(/\/$/, "")}/`;
+  return new URL(path.replace(/^\//, ""), base).toString();
 }
 
 /** Reads a JSON response and throws ApiError for an unsuccessful HTTP status. */
