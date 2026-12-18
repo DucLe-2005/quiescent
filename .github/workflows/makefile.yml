@@ -1,0 +1,81 @@
+name: Makefile CI
+
+on:
+  push:
+    branches: ["main", "dev", "staging"]
+  pull_request:
+    branches: ["main", "dev", "staging"]
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.8.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.10.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Lint
+        run: make lint
+
+      - name: Test
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: make test
+
+      - name: Build
+        run: make build
+      
+      - name: Send Slack Notification
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        uses: slackapi/slack-github-action@v4.0.0
+        with: 
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            channel: ${{ secrets.SLACK_CHANNEL_ID }}
+            text: "CI Workflow Result: ${{ job.status }}"
+            blocks:
+              - type: header
+                text:
+                  type: plain_text
+                  text: "CI Workflow Result: ${{ job.status }}"
+              - type: section
+                text:
+                  type: mrkdwn
+                  text: |
+                    *PR:* #${{ github.event.pull_request.number }} - ${{ github.event.pull_request.title }}
+
+                    *Repository:*
+                    ${{ github.repository }}
+
+                    *Triggered by:*
+                    ${{ github.actor }}
+              - type: actions
+                elements:
+                  - type: button
+                    text:
+                      type: plain_text
+                      text: View Pull Request
+                    url: ${{ github.event.pull_request.html_url }}
+                  - type: button
+                    text:
+                      type: plain_text
+                      text: View Run Log
+                    url: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -16,10 +16,11 @@
   
       "skipLibCheck": true,
   
-      "types": ["chrome"]
+      "types": ["chrome", "vite/client"],
+      "noEmit": true
     },
   
     "include": [
-      "src"
+      "src", "tests"
     ]
   }

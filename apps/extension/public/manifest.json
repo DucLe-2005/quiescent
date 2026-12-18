@@ -1,11 +1,22 @@
 {
     "manifest_version": 3,
-    "name": "Readify",
+    "name": "Quiescent",
     "version": "0.1.0",
     "description": "Save and track what you read.",
+    "icons": {
+      "16": "icons/quiescent-16.png",
+      "32": "icons/quiescent-32.png",
+      "48": "icons/quiescent-48.png",
+      "128": "icons/quiescent-128.png"
+    },
   
     "action": {
-      "default_popup": "popup.html"
+      "default_popup": "popup.html",
+      "default_icon": {
+        "16": "icons/quiescent-16.png",
+        "24": "icons/quiescent-24.png",
+        "32": "icons/quiescent-32.png"
+      }
     },
   
     "background": {
@@ -15,7 +26,8 @@
   
     "permissions": [
       "storage",
-      "activeTab"
+      "activeTab",
+      "scripting"
     ],
   
     "content_scripts": [
