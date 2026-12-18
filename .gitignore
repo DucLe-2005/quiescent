@@ -49,3 +49,6 @@ apps/web/api/test/database/schema.sql
 *.tfvars
 # Local Netlify folder
 .netlify
+
+# Vercel project link
+.vercel/

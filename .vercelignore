@@ -1,0 +1,11 @@
+.env*
+**/.env*
+.terraform
+*.tf*
+.agents
+.codex
+docs
+output
+readme-images
+**/node_modules
+**/dist

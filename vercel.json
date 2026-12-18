@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npx --yes pnpm@12.8.1 install --frozen-lockfile",
+  "buildCommand": "npx --yes pnpm@12.8.1 --filter @quiescent/api exec tsc --noEmit false --outDir dist && VITE_API_BASE_URL=/api npx --yes pnpm@12.8.1 --filter @quiescent/web build",
+  "outputDirectory": "apps/web/ui/dist",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
